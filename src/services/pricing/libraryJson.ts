@@ -1,4 +1,5 @@
 import type { ResourceLibraryItem, ResourceType, CostUnit } from '@/types/costModel';
+import { parseCarbonAssignment, parseCarbonUnit } from '@/services/carbon/carbonAssignment';
 
 /** Map GWW category name to ResourceType */
 function mapCategoryToResourceType(category: string): ResourceType {
@@ -43,6 +44,28 @@ export function catalogueIdOf(json: unknown): string {
   return String(data.id ?? data.catalogueId ?? data.name ?? 'user-library');
 }
 
+/**
+ * Optional `carbon` of a library article, validated and deep-frozen (cached
+ * articles are handed out as shallow copies, so `carbon` is shared with the
+ * cache). Returns an empty object when the article has none, so the article
+ * gets no `carbon` key. A carbon factor never rides on a missing or guessed
+ * unit, and a conversion must start from the article's own unit.
+ */
+function articleCarbon(r: Record<string, unknown>, articleId: string): Pick<ResourceLibraryItem, 'carbon'> {
+  if (r.carbon == null) return {};
+  const fail = (message: string): never => { throw Error(`Catalogue article ${articleId}: ${message}`); };
+  let carbon;
+  try { carbon = parseCarbonAssignment(r.carbon); } catch (e) { return fail(e instanceof Error ? e.message : String(e)); }
+  if (typeof r.unit !== 'string') return fail('carbon data needs the article "unit" as a string.');
+  let unit;
+  try { unit = parseCarbonUnit(r.unit); } catch { return fail(`carbon data needs a recognised article "unit", not "${r.unit}".`); }
+  if (unit !== mapLibraryUnit(r.unit)) return fail(`carbon data needs a recognised article "unit", not "${r.unit}".`);
+  if (carbon.conversion && carbon.conversion.fromUnit !== unit) fail(`carbon "conversion.fromUnit" is ${carbon.conversion.fromUnit}, but the article "unit" is ${unit}.`);
+  if (carbon.conversion) Object.freeze(carbon.conversion);
+  Object.freeze(carbon.factors);
+  return { carbon: Object.freeze(carbon) };
+}
+
 /** Parse a library JSON file (built-in or imported) into ResourceLibraryItem[] */
 export function parseLibraryJson(json: unknown): ResourceLibraryItem[] {
   if (!json || typeof json !== 'object') return [];
@@ -77,5 +100,6 @@ export function parseLibraryJson(json: unknown): ResourceLibraryItem[] {
     resourceType: ['arbeid','materiaal','materieel','onderaannemer','overig'].includes(String(r.resourceType)) ? r.resourceType as ResourceType : mapCategoryToResourceType(String(r.category ?? '')),
     defaultUnitPrice: typeof r.defaultUnitPrice === 'number' ? r.defaultUnitPrice : null,
     category: r.subCategory ? String(r.subCategory) : String(r.category ?? ''),
+    ...articleCarbon(r, articleId),
   }; });
 }

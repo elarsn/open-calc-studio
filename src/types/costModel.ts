@@ -127,6 +127,8 @@ export interface CostItem {
   resourceLibraryId: string | null;
   /** Self-contained, immutable source record for the last applied catalogue price. */
   priceOrigin?: PriceOrigin;
+  /** Embodied carbon factors with provenance; absent = no factor assigned (incomplete coverage, never zero). */
+  carbon?: import('./carbonModel').CarbonAssignment;
 
   // Tariefgroep (A/B/C) voor loonberekening
   tariefGroep: 'A' | 'B' | 'C' | null;
@@ -259,6 +261,8 @@ export interface CostSchedule {
   priceCountry?: string;
   /** Price libraries the estimate uses, in order: `country` and `own:<catalogue ID>` (issue #104). Unset: ['country']. */
   priceLibraries?: string[];
+  /** Embodied carbon settings; absent = the carbon feature is off. */
+  carbon?: import('./carbonModel').CarbonSettings;
   projectName: string;
   projectNumber: string;
   client: string;
@@ -378,6 +382,8 @@ export interface ResourceLibraryItem {
   referenceUnitPrice?: number | null;
   originalUnit?: string;
   unitSupported?: boolean;
+  /** Embodied carbon factors of this article; absent = no factor (never zero). */
+  carbon?: import('./carbonModel').CarbonAssignment;
   id: string;
   code: string;
   description: string;
