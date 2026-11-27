@@ -1,0 +1,59 @@
+/* Carbon cells in the grid (Stadsverkstad fork). UI-SPEC-KLIMAT.md section 1.
+   Existing variables only; row height unchanged (24 px). The state is carried
+   by the word in the tag, the colour only supports it. */
+
+.carbon-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Too narrow a column: the number is cut with "…", the tag stays. */
+.carbon-cell-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--oa-font-numbers);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Same geometry as the VAT badge in the description column. */
+.carbon-tag {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 9px;
+  line-height: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.carbon-tag--warning {
+  color: var(--oa-warning);
+  background: var(--oa-warning-tint);
+  border-color: var(--oa-warning);
+}
+.carbon-tag--error {
+  color: var(--oa-error);
+  background: var(--oa-error-tint);
+  border-color: var(--oa-error);
+}
+.carbon-tag:hover { text-decoration: underline; }
+.carbon-tag:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 1px;
+}
+
+/* Total row: the estimate's sum in bold, pushed to the right edge like the amount. */
+.carbon-total {
+  margin-left: auto;
+  font-weight: 700;
+}

@@ -5,6 +5,8 @@ import type { CostUnit } from '@/types/costModel';
 import { copyItemsToExcel, getGridCellDisplayValue, tsvCell } from '@/services/clipboard/excelClipboard';
 import { isFooterRow } from '@/services/grid/gridRows';
 import i18next from '@/i18n/config';
+import { isCarbonEnabled } from '@/services/carbon/carbonSettings';
+import { handleCarbonCellKey } from '@/components/carbon/carbonGridActions';
 
 export function useGridNavigation(visibleRowCount: number, visibleItems?: { id: string; rowType: string }[]) {
   const { activeRow, activeCol, isEditing, setActiveCell, setActiveCellExtend,
@@ -14,7 +16,7 @@ export function useGridNavigation(visibleRowCount: number, visibleItems?: { id: 
     useAppStore();
 
   // Mét branchesEnabled: kolomindices moeten gelijk lopen met het gerenderde grid.
-  const columns = getColumnsForView(gridView, !!schedule.branchesEnabled);
+  const columns = getColumnsForView(gridView, !!schedule.branchesEnabled, isCarbonEnabled(schedule));
   // Verborgen kolommen (kolommenu of lintknop Hoeveelheid) zijn 0 px breed: de toetsen slaan ze over.
   const colVisible = useCallback((i: number) => {
     const col = columns[i];
@@ -156,6 +158,7 @@ export function useGridNavigation(visibleRowCount: number, visibleItems?: { id: 
         case 'Enter':
         case 'F2':
           e.preventDefault();
+          if (handleCarbonCellKey(columns[activeCol]?.key, visibleItems?.[activeRow]?.id)) break;
           if (columns[activeCol]?.editable && colVisible(activeCol) && visibleItems) {
             const item = visibleItems[activeRow];
             if (item && isCellEditable(columns[activeCol].key, item.rowType, gridView)) {
