@@ -820,3 +820,146 @@ describe('carbon calculation', () => {
     expect(() => calculateCarbon(items, schedule, { stages: 'A1-A3' as unknown as CarbonStage[] })).toThrow(RangeError);
   });
 });
+
+describe('carbon calculation: own price follows the calculator\'s child SUM', () => {
+  /** Labour row without a factor that costs `amount` (quantity ±1 × labour price). */
+  const labourCost = (id: string, parentId: string, amount: number, o: Partial<CostItem> = {}) =>
+    regel(id, parentId, 'uur', Math.sign(amount), undefined, { resourceType: 'arbeid', normUnitPrice: 0, laborPrice: Math.abs(amount), ...o });
+  const pricedPost = (o: Partial<CostItem> = {}) => post('P', 'ch', { quantity: 2, normUnitPrice: 50, ...o });
+  const postTotal = (items: CostItem[]) => items.find(i => i.id === 'P')!.total;
+
+  interface SumCase {
+    name: string;
+    postOverrides?: Partial<CostItem>;
+    rows: () => CostItem[];
+    postCost: number;
+    status: string;
+    ownPriceInEffect: boolean;
+    barePost: boolean;
+    coverage: CarbonCoverage;
+    missingIds: string[];
+    kgCO2e?: number;
+  }
+  const sumCases: SumCase[] = [
+    { name: 'labour +100 and -100 without factors', rows: () => [labourCost('l1', 'P', 100), labourCost('l2', 'P', -100)],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    { name: 'the same labour pair inside a sub-post', rows: () => [post('Q', 'P'), labourCost('l1', 'Q', 100), labourCost('l2', 'Q', -100)],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    { name: 'two sub-posts whose labour rows total +100 and -100', rows: () => [post('Q1', 'P'), labourCost('l1', 'Q1', 100), post('Q2', 'P'), labourCost('l2', 'Q2', -100)],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    // Here the sub-posts are bare posts themselves (applicable rows), so P's own price is in effect but P is not flagged.
+    { name: 'two bare sub-posts with own prices +100 and -100', rows: () => [post('Q1', 'P', { normUnitPrice: 100 }), post('Q2', 'P', { normUnitPrice: -100 })],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: false, coverage: cov(2, 0, 2, 0), missingIds: ['Q1', 'Q2'] },
+    { name: '+10 kg and -10 kg with factors (lump-sum rule: result from the rows)', rows: () => [regel('a', 'P', 'kg', 1, factor(10, 'kg')), regel('b', 'P', 'kg', -1, factor(10, 'kg'))],
+      postCost: 100, status: 'complete', ownPriceInEffect: true, barePost: false, coverage: cov(2, 2, 0, 0), missingIds: [], kgCO2e: 0 },
+    { name: '+50 in variant A and -50 in variant B, no active variant', rows: () => [labourCost('a', 'P', 50, { branchId: 'A' }), labourCost('b', 'P', -50, { branchId: 'B' })],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    { name: 'an own price only in laborPrice', postOverrides: { normUnitPrice: null, laborPrice: 50 }, rows: () => [],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    { name: 'an own price only in materialPrice', postOverrides: { normUnitPrice: null, materialPrice: 30 }, rows: () => [],
+      postCost: 60, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    { name: 'a percentage row as the only child', rows: () => [regel('pct', 'P', 'st', 2, undefined, { percentageBase: 'running', normUnitPrice: 5 })],
+      postCost: 100, status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0), missingIds: ['P'] },
+    // A sub-post without own price whose priced children carry the cost: the parent's own price is NOT in effect.
+    { name: 'a sub-post without own price over two priced material rows', rows: () => [
+      post('Q', 'P'),
+      regel('m1', 'Q', 'kg', 3, factor(10, 'kg'), { normUnitPrice: 10 }), // 30
+      regel('m2', 'Q', 'kg', 2, factor(5, 'kg'), { normUnitPrice: 5 }), // 10
+    ], postCost: 40, status: 'complete', ownPriceInEffect: false, barePost: false, coverage: cov(2, 2, 0, 0), missingIds: [], kgCO2e: 40 },
+    { name: 'the same with a norm-model row (norm > 0, no labour)', rows: () => [
+      post('Q', 'P'),
+      regel('m1', 'Q', 'kg', 3, factor(10, 'kg'), { normQuantity: 2, normFactor: 4, normUnitPrice: 10 }), // 3 × 2 ÷ 4 × 10 = 15
+      regel('m2', 'Q', 'kg', 2, factor(5, 'kg'), { normUnitPrice: 5 }), // 10
+    ], postCost: 25, status: 'complete', ownPriceInEffect: false, barePost: false, coverage: cov(2, 2, 0, 0), missingIds: [], kgCO2e: 25 },
+    // 0.1 + 0.2 − 0.3 = 5.551115123125783e-17 in floating point: not zero, so the calculator keeps the children's sum.
+    { name: 'a children sum of 5.5e-17 is not zero', rows: () => [
+      regel('a', 'P', 'kg', 1, factor(0.1, 'kg'), { normUnitPrice: 0.1 }),
+      regel('b', 'P', 'kg', 1, factor(0.2, 'kg'), { normUnitPrice: 0.2 }),
+      regel('c', 'P', 'kg', -1, factor(0.3, 'kg'), { normUnitPrice: 0.3 }),
+    ], postCost: 5.551115123125783e-17, status: 'complete', ownPriceInEffect: false, barePost: false, coverage: cov(3, 3, 0, 0), missingIds: [], kgCO2e: 5.551115123125783e-17 },
+  ];
+
+  it.each(sumCases)('$name', (c) => {
+    const items = store([chapter('ch'), pricedPost(c.postOverrides), ...c.rows()]);
+    expect(postTotal(items)).toBe(c.postCost);
+    const res = calculateCarbon(items, makeSchedule({ branches, branchesEnabled: true }));
+    const p = container(res, 'P');
+    expect(p).toMatchObject({ status: c.status, ownPriceInEffect: c.ownPriceInEffect, barePost: c.barePost, coverage: c.coverage });
+    expect(p.kgCO2e).toBe(c.kgCO2e ?? null);
+    expect(res.missingIds).toEqual(c.missingIds);
+  });
+
+  it('a variant that keeps only one side of a cancelling pair: the children carry the cost', () => {
+    const items = store([chapter('ch'), pricedPost(), labourCost('a', 'P', 50, { branchId: 'A' }), labourCost('b', 'P', -50, { branchId: 'B' })]);
+    const scope = { branches, branchesEnabled: true, activeBranchId: 'A' };
+    expect(postTotal(variantCalculatedItems(items, { ...scope, priceRounding: null }))).toBe(50);
+    expect(container(calculateCarbon(items, makeSchedule(scope)), 'P'))
+      .toMatchObject({ status: 'not-applicable', ownPriceInEffect: false, barePost: false, coverage: cov(0, 0, 0, 0) });
+  });
+
+  it('a variant filter that removes the priced children of a post puts its own price in effect', () => {
+    const items = store([chapter('ch'), pricedPost(), regel('m', 'P', 'kg', 3, factor(10, 'kg'), { branchId: 'B' })]);
+    expect(postTotal(items)).toBe(30);
+    expect(container(calculateCarbon(items, makeSchedule({ branches, branchesEnabled: true })), 'P'))
+      .toMatchObject({ status: 'complete', kgCO2e: 30, ownPriceInEffect: false, barePost: false });
+    const scope = { branches, branchesEnabled: true, activeBranchId: 'A' };
+    expect(postTotal(variantCalculatedItems(items, { ...scope, priceRounding: null }))).toBe(100);
+    const res = calculateCarbon(items, makeSchedule(scope));
+    expect(container(res, 'P')).toMatchObject({ status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0) });
+    expect(res.missingIds).toEqual(['P']);
+  });
+
+  it.each<[string, Partial<CostItem>, number]>([
+    ['quantity NaN', { quantity: NaN }, NaN],
+    ['quantity Infinity', { quantity: Infinity }, Infinity],
+  ])('a non-finite own total (%s) counts as an own price in effect', (_name, o, expectedTotal) => {
+    const items = store([chapter('ch'), pricedPost(o)]);
+    expect(postTotal(items)).toBe(expectedTotal);
+    const res = calculateCarbon(items, makeSchedule());
+    expect(container(res, 'P')).toMatchObject({ status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0) });
+    expect(res.missingIds).toEqual(['P']);
+  });
+
+  it('a wrong-typed own-price field on a post counts as an own price in effect', () => {
+    const items = store([chapter('ch'), pricedPost({ normUnitPrice: '50' as unknown as number })]);
+    expect(postTotal(items)).not.toBe(0); // the calculator coerces it to some non-zero amount
+    expect(container(calculateCarbon(items, makeSchedule()), 'P')).toMatchObject({ status: 'missing', ownPriceInEffect: true, barePost: true });
+  });
+
+  it('a child with wrong-typed numeric fields is not treated as costing nothing (conservative)', () => {
+    const items = store([chapter('ch'), pricedPost(), regel('bad', 'P', 'kg', '0' as unknown as number, factor(1, 'kg'))]);
+    // The calculator coerces '0' to 0 and uses the own price; the module stays conservative.
+    expect(postTotal(items)).toBe(100);
+    const res = calculateCarbon(items, makeSchedule());
+    expect(leaf(res, 'bad')).toMatchObject({ status: 'error', error: 'invalid-quantity' });
+    expect(container(res, 'P')).toMatchObject({ status: 'missing', ownPriceInEffect: false, barePost: false, coverage: cov(1, 0, 0, 1) });
+    expect(res.missingIds).toEqual([]);
+  });
+
+  it('a root leaf row whose only child is a staart row is a container, as rollup does', () => {
+    const [staart] = createDefaultItems();
+    const items = store([regel('R', null, 'st', 2, factor(10, 'st')), { ...staart, id: 'S', parentId: 'R' }]);
+    expect(items.find(i => i.id === 'R')!.total).toBe(20);
+    expect(rootCost(items)).toBe(20);
+    const res = calculateCarbon(items, makeSchedule());
+    expect(container(res, 'R')).toMatchObject({ status: 'missing', ownPriceInEffect: true, barePost: true, coverage: cov(1, 0, 1, 0) });
+    expect(leaf(res, 'S')).toMatchObject({ status: 'not-applicable', reason: 'staart-row' });
+    expect(res.total).toMatchObject({ status: 'missing', kgCO2e: null });
+  });
+
+  it('80 000 duplicated ids stay linear (a quadratic lookup would take tens of seconds)', () => {
+    const n = 80000;
+    const rows: CostItem[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = regel(`d${i}`, null, 'kg', 1, factor(1, 'kg'));
+      rows.push(a, { ...a, quantity: 5 });
+    }
+    const start = performance.now();
+    const res = calculateCarbon(rows, makeSchedule());
+    const elapsed = performance.now() - start;
+    expect(res.duplicateIds).toHaveLength(n);
+    expect(res.total).toMatchObject({ status: 'complete', kgCO2e: n });
+    // Generous limit: linear runs in well under a second, the quadratic lookup took ~49 s.
+    expect(elapsed).toBeLessThan(10000);
+  }, 60000);
+});

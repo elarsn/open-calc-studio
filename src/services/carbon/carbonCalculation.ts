@@ -19,7 +19,7 @@
 // Containers never contribute anything of their own: their stored totals and
 // unit prices are not read, and nothing is multiplied by a container's
 // quantity. Where the calculator falls back on a container's own price (its
-// children cost nothing), that price has no resource rows to carry a factor;
+// children's totals sum to 0), that price has no resource rows to carry a factor;
 // see `ownPriceInEffect`. A missing or malformed factor is never a number: it
 // shows up as incomplete coverage.
 //
@@ -70,7 +70,12 @@ export interface CarbonCoverage {
 export type CarbonErrorCode =
   /** `carbon` has an unusable shape (see checkCarbonAssignment). */
   | 'invalid-assignment'
-  /** A numeric input field has the wrong type, or the quantity is not a finite number. */
+  /**
+   * A numeric field of the row is malformed: any of quantity, norm
+   * (normQuantity), capacity (normFactor) or a price field (normUnitPrice,
+   * materialPrice, laborPrice) has a type other than number/null/undefined,
+   * or the resulting quantity is not a finite number.
+   */
   | 'invalid-quantity'
   /** No conversion stored and no exact route between row unit and declared unit. */
   | 'unit-mismatch'
@@ -172,8 +177,9 @@ export type CarbonContainerResult = CarbonAggregate & {
   rowType: RowType;
   /**
    * True when the calculator uses this row's own price (its own total is
-   * non-zero, or not a finite number, and all its children cost nothing,
-   * including when it has none). Never true for a chapter.
+   * non-zero, or not a finite number, and the sum of its children's costs is
+   * exactly 0: no children, children that cost nothing, or costs that cancel
+   * out). Never true for a chapter.
    */
   ownPriceInEffect: boolean;
   /**
@@ -189,9 +195,13 @@ export type CarbonContainerResult = CarbonAggregate & {
 
 /**
  * A scoped row that is not reached from the roots (its parent is not in the
- * scope, it sits below a nested leaf row, or it is in a parent cycle), or a
- * later row with an id already used. Excluded from every sum, as on the cost
- * side.
+ * scope, it sits below a nested leaf row, or it is in a parent cycle).
+ * Excluded from every sum, as on the cost side.
+ *
+ * A later row whose id was already used gets NO entry of its own: the map is
+ * keyed by id and holds the result of the first row with that id ("first" in
+ * array order). That matches the store's items, where `recalculateItems` has
+ * already removed duplicates; the ids are listed in `CarbonResult.duplicateIds`.
  */
 export interface CarbonExcludedResult {
   kind: 'excluded';
@@ -389,8 +399,12 @@ function aggregate(acc: Accumulator): CarbonAggregate {
  * is in scope.
  *
  * `items` are the store's recalculated items. Neither `items` nor `schedule`
- * is mutated; frozen inputs are fine. Malformed row data never throws; an
- * invalid `options.stages` does (RangeError).
+ * is mutated; frozen inputs are fine. `item.carbon` and the numeric fields
+ * of a row are untrusted and never make this throw. The row objects
+ * themselves are assumed to be CostItem-shaped, as in `recalculateItems`: a
+ * row that is `null` or has no `rowType` throws a TypeError, as the
+ * calculator does on the same input. An invalid `options.stages` throws a
+ * RangeError.
  */
 export function calculateCarbon(items: readonly CostItem[], schedule: CostSchedule, options?: CarbonOptions): CarbonResult {
   const stages = normaliseStages(options?.stages);
@@ -399,10 +413,14 @@ export function calculateCarbon(items: readonly CostItem[], schedule: CostSchedu
 
   // recalculateItems keeps only the first row of an id; do the same.
   const seenIds = new Set<string>();
+  const duplicateSet = new Set<string>();
   const duplicateIds: string[] = [];
   const unique: CostItem[] = [];
   for (const item of scoped) {
-    if (seenIds.has(item.id)) { if (!duplicateIds.includes(item.id)) duplicateIds.push(item.id); continue; }
+    if (seenIds.has(item.id)) {
+      if (!duplicateSet.has(item.id)) { duplicateSet.add(item.id); duplicateIds.push(item.id); }
+      continue;
+    }
     seenIds.add(item.id);
     unique.push(item);
   }
@@ -430,10 +448,21 @@ export function calculateCarbon(items: readonly CostItem[], schedule: CostSchedu
   const visited = new Set<string>();
 
   /**
-   * Visit a row. Returns its result and whether it contributes zero direct
-   * cost to its parent (mirroring the calculator from the rows' own fields).
+   * Visit a row. Returns its result and its mirrored direct cost: the total
+   * the calculator gives the row, rebuilt from the rows' own fields (stored
+   * totals are never read). Malformed numeric fields give NaN, so such a row
+   * never makes a sum look like zero (conservative).
+   *
+   * Known limitation: a percentage row (`percentageBase`) has its
+   * `normUnitPrice` rewritten by the calculator, and the stored value comes
+   * from the calculation over ALL variants. Under a variant filter that
+   * removes the priced rows of a post, that stored value is stale: the
+   * mirrored cost of the percentage row can be non-zero where the
+   * calculator's (re-run on the variant) is zero, and the post's own price is
+   * then not seen as in effect. Closing this would need stored totals or a
+   * full re-run of the calculator, which this module must not do.
    */
-  function visit(item: CostItem, depth: number): { result: CarbonLeafResult | CarbonContainerResult; zeroCost: boolean } {
+  function visit(item: CostItem, depth: number): { result: CarbonLeafResult | CarbonContainerResult; cost: number } {
     visited.add(item.id);
     rows.push({ id: item.id, depth });
     const children = childrenOf.get(item.id) ?? [];
@@ -453,26 +482,28 @@ export function calculateCarbon(items: readonly CostItem[], schedule: CostSchedu
         if (!indicators.includes(result.trace.indicator)) indicators.push(result.trace.indicator);
         if (result.trace.indicator === 'unrecognised') unrecognisedIndicator = true;
       }
-      // calcRegel's amount; a row with wrong-typed fields counts as costing something.
-      const zeroCost = item.rowType === 'regel' ? resourceCost(item) === 0 : true;
-      return { result, zeroCost };
+      // calcRegel's amount (text rows have none); wrong-typed fields give NaN.
+      const cost = item.rowType === 'regel' ? resourceCost(item) ?? NaN : 0;
+      return { result, cost };
     }
 
     const acc = newAccumulator(stages);
-    let childrenZero = true;
+    // Sum of the children's costs in child order, like the calculator's calcTotal.
+    let childSum = 0;
     for (const child of children) {
       if (visited.has(child.id)) continue; // defensive; cycles are never reachable from a root
       const visitedChild = visit(child, depth + 1);
       add(acc, visitedChild.result, stages);
-      if (!visitedChild.zeroCost) childrenZero = false;
+      childSum += visitedChild.cost;
     }
 
     // The calculator's `rollup` uses the row's own price exactly when it is
-    // not a chapter and its children sum to zero. A non-finite or malformed
-    // own total counts as non-zero. A `carbon` field on a container is
-    // ignored; its stored total and unit price are never read.
-    const own = item.rowType === 'chapter' ? 0 : ownPriceTotal(item);
-    const ownPriceInEffect = item.rowType !== 'chapter' && childrenZero && own !== 0;
+    // not a chapter and the SUM of its children's totals is 0 (children whose
+    // costs cancel out included). A non-finite or malformed own total counts
+    // as non-zero. A `carbon` field on a container is ignored; its stored
+    // total and unit price are never read.
+    const own = item.rowType === 'chapter' ? 0 : ownPriceTotal(item) ?? NaN;
+    const ownPriceInEffect = item.rowType !== 'chapter' && childSum === 0 && own !== 0;
     // Deliberate: only flag when no applicable row is below. With applicable
     // rows below (e.g. a lump-sum post price over unpriced material rows that
     // carry factors) the carbon comes from those rows.
@@ -483,7 +514,7 @@ export function calculateCarbon(items: readonly CostItem[], schedule: CostSchedu
       : { ...base, ...aggregate(acc) };
     if (barePost) missingIds.push(item.id);
     results.set(item.id, result);
-    return { result, zeroCost: childrenZero && !ownPriceInEffect };
+    return { result, cost: ownPriceInEffect ? own : childSum };
   }
 
   const totalAcc = newAccumulator(stages);
