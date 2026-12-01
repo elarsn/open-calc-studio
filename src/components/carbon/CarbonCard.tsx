@@ -16,11 +16,12 @@ import { useCarbon } from '@/hooks/useCarbon';
 import { useAppStore } from '@/state/appStore';
 import { formatUnit } from '@/i18n/formatUnit';
 import { formatCarbonConversion, formatCarbonKg } from '@/utils/carbonFormat';
+import { decimalSeparator } from '@/utils/formatting';
 import { carbonCellView } from './CarbonCellContent';
 import { useCarbonUiStore, requestCarbonCardFocus } from './carbonUiStore';
 import {
   CARBON_DECLARED_UNITS, CARD_STAGE, carbonCardKind, carbonEditText, focusGrid, installCarbonFocusRouter,
-  normaliseCarbonForEdit, isHttpUrl, isIsoCalendarDate, newCarbonAssignment, parseCarbonNumber, withConversion, withConversionNote,
+  normaliseCarbonForEdit, isHttpUrl, isIsoCalendarDate, newCarbonAssignment, parseCarbonNumberDetailed, withConversion, withConversionNote,
   withDeclaredUnit, withFactor, withField, withOptionalText, writeCarbon,
 } from './carbonActions';
 import '@/components/common/QuantityOriginCard.css';
@@ -240,7 +241,7 @@ const ContainerCard: React.FC<{ item: CostItem; r: CarbonContainerResult; result
 
 // ── Editable resource card ──────────────────────────────────────────────────
 
-type FieldError = 'factor' | 'unit' | 'conversion' | 'url' | 'date' | null;
+type FieldError = 'factor' | 'factorAmbiguous' | 'unit' | 'conversion' | 'conversionAmbiguous' | 'url' | 'date' | null;
 
 const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; result: CarbonResult }> = ({ item, r, result }) => {
   const { t } = useTranslation('carbon');
@@ -302,8 +303,9 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
   const commitFactor = (text: string) => {
     if (text.trim() === '' && !carbon) { setError(null); setPendingFactor(null); return; }
-    const n = parseCarbonNumber(text);
-    if (n === null) { setError('factor'); return; }
+    const parsed = parseCarbonNumberDetailed(text);
+    if (parsed.value === null) { setError(parsed.reason === 'ambiguous' ? 'factorAmbiguous' : 'factor'); return; }
+    const n = parsed.value;
     if (!carbon) {
       const unit = liveDefaultUnit();
       if (!unit) { setPendingFactor(n); setError('unit'); unitRef.current?.focus(); return; }
@@ -336,7 +338,9 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
   const commitConversion = (text: string) => {
     if (!carbon) return;
-    const n = parseCarbonNumber(text);
+    const parsed = parseCarbonNumberDetailed(text);
+    if (parsed.reason === 'ambiguous') { setError('conversionAmbiguous'); return; }
+    const n = parsed.value;
     if (n === null || n <= 0) { setError('conversion'); return; }
     const next = withConversion(carbon, item.unit, n);
     if (!next) { setError('conversion'); return; }
@@ -405,6 +409,8 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
   const sourceUrl: unknown = carbon?.sourceUrl;
   const builtIn = carbon && baseRoute?.ok && baseRoute.route.route === 'built-in' ? baseRoute.route : null;
   const errId = fid('error');
+  const factorError = error === 'factor' || error === 'factorAmbiguous';
+  const conversionError = error === 'conversion' || error === 'conversionAmbiguous';
 
   return (
     <section ref={sectionRef} tabIndex={-1} className="quantity-origin-card carbon-card" aria-label={t('card.title')} onKeyDown={onResourceKeyDown}>
@@ -420,7 +426,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
           <CommitField
             id={fid('factor')} inputRef={factorRef} value={factorValue} onCommit={commitFactor} inputMode="decimal"
             onDraftChange={() => { if (pendingFactor !== null) setPendingFactor(null); }}
-            placeholder={t('card.factorPlaceholder')} invalid={error === 'factor'} describedBy={error === 'factor' ? errId : undefined}
+            placeholder={t('card.factorPlaceholder')} invalid={factorError} describedBy={factorError ? errId : undefined}
             className="carbon-card-number"
           />
           <label htmlFor={fid('unit')} className="carbon-card-per">{t('card.factorPer')}</label>
@@ -434,7 +440,8 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
           </select>
         </div>
         {error === 'factor' && <p role="alert" id={errId} className="carbon-card-error">{t('error.invalidFactor')}</p>}
-        {error === 'unit' && <p role="alert" id={errId} className="carbon-card-error">{t('error.generic')}</p>}
+        {error === 'factorAmbiguous' && <p role="alert" id={errId} className="carbon-card-error">{t('error.ambiguousNumber', { decimal: decimalSeparator() })}</p>}
+        {error === 'unit' && <p role="alert" id={errId} className="carbon-card-error">{t('error.chooseUnit')}</p>}
         {editedToOwn && <p role="status" className="carbon-card-notice">{t('warn.editedToOwn')}</p>}
       </div>
 
@@ -451,19 +458,20 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
                 <span>1&nbsp;{fu(item.unit)} =</span>
                 <CommitField
                   id={fid('conv')} inputRef={conversionRef} value={currentConv ? carbonEditText(currentConv.factor) : ''} onCommit={commitConversion}
-                  inputMode="decimal" invalid={error === 'conversion' || unitError} describedBy={`${fid('convmsg')}`} className="carbon-card-number"
+                  inputMode="decimal" invalid={conversionError || unitError} describedBy={`${fid('convmsg')}`} className="carbon-card-number"
                 />
                 <span>{fu(declaredUnit)}</span>
               </div>
               <div id={fid('convmsg')}>
                 {error === 'conversion' && <p role="alert" className="carbon-card-error">{t('error.invalidConversion')}</p>}
-                {error !== 'conversion' && staleConv && storedConv && (
+                {error === 'conversionAmbiguous' && <p role="alert" className="carbon-card-error">{t('error.ambiguousNumber', { decimal: decimalSeparator() })}</p>}
+                {!conversionError && staleConv && storedConv && (
                   <p role="alert" className="carbon-card-error">
                     {t('error.staleConversion', { fromUnit: fu(storedConv.fromUnit), rowUnit: fu(item.unit) })}
                     <br /><span className="oa-secondary">{t('error.previousConversion', { fromUnit: fu(storedConv.fromUnit), factor: formatCarbonConversion(storedConv.factor), declaredUnit: fu(declaredUnit) })}</span>
                   </p>
                 )}
-                {error !== 'conversion' && !staleConv && !currentConv && (
+                {!conversionError && !staleConv && !currentConv && (
                   <p role="alert" className="carbon-card-error">{t('error.unitMismatch', { rowUnit: fu(item.unit), declaredUnit: fu(declaredUnit) })}</p>
                 )}
               </div>
@@ -505,7 +513,8 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
         </div>
         <div className="carbon-card-field">
           <label className="oa-mono-label" htmlFor={fid('date')}>{t('card.sourceDate')}</label>
-          <CommitField id={fid('date')} type="date" value={typeof carbon?.sourceDate === 'string' ? carbon.sourceDate : ''} disabled={!carbon} invalid={error === 'date'} onCommit={commitDate} />
+          <CommitField id={fid('date')} type="date" value={typeof carbon?.sourceDate === 'string' ? carbon.sourceDate : ''} disabled={!carbon} invalid={error === 'date'} describedBy={error === 'date' ? fid('datemsg') : undefined} onCommit={commitDate} />
+          {error === 'date' && <p role="alert" id={fid('datemsg')} className="carbon-card-error">{t('error.invalidDate')}</p>}
         </div>
       </div>
 
@@ -535,7 +544,8 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
         </div>
         <div className="carbon-card-field">
           <label className="oa-mono-label" htmlFor={fid('url')}>{t('card.sourceUrl')}</label>
-          <CommitField id={fid('url')} inputMode="url" value={typeof sourceUrl === 'string' ? sourceUrl : ''} disabled={!carbon} invalid={error === 'url'} onCommit={commitUrl} />
+          <CommitField id={fid('url')} inputMode="url" value={typeof sourceUrl === 'string' ? sourceUrl : ''} disabled={!carbon} invalid={error === 'url'} describedBy={error === 'url' ? fid('urlmsg') : undefined} onCommit={commitUrl} />
+          {error === 'url' && <p role="alert" id={fid('urlmsg')} className="carbon-card-error">{t('error.invalidLink')}</p>}
           {typeof sourceUrl === 'string' && sourceUrl !== '' && (isHttpUrl(sourceUrl)
             ? <a className="carbon-card-link" href={sourceUrl.trim()} target="_blank" rel="noopener noreferrer">{sourceUrl}</a>
             : <span className="oa-secondary carbon-card-link">{sourceUrl}</span>)}

@@ -13,8 +13,8 @@ import { createDefaultSchedule } from '@/data/defaultBudget';
 import { getStaartBreakdown } from '@/services/calculation/calculator';
 import type { CostItem } from '@/types/costModel';
 import type { CarbonAssignment } from '@/types/carbonModel';
-import i18next from '@/i18n/config';
-import { parseCarbonNumber, UNSERVED_REQUEST_MS } from '@/components/carbon/carbonActions';
+import { changeLanguage } from '@/i18n/config';
+import { parseCarbonNumber, parseCarbonNumberDetailed, UNSERVED_REQUEST_MS } from '@/components/carbon/carbonActions';
 import { setNumberFormatPreference } from '@/utils/formatting';
 
 function mkItem(partial: Partial<CostItem> & { id: string }): CostItem {
@@ -123,7 +123,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  await i18next.changeLanguage('en');
+  await changeLanguage('en');
   useCarbonUiStore.setState({ cardFocusRequest: null, reportOpen: false });
   load();
   node = document.createElement('div'); document.body.append(node); root = createRoot(node);
@@ -767,6 +767,14 @@ describe('D2: number entry', () => {
     ['-0,5', -0.5, -0.5],
     ['  12,5  ', 12.5, 12.5],
     ['0', 0, 0],
+    ['007', 7, 7],
+    // A grouped head never starts with 0: a space typed for the decimal sign is rejected whole (P1).
+    ['0 125', null, null],
+    ['00 125', null, null],
+    ['012 345', null, null],
+    ['-0 125', null, null],
+    ['0 125,5', null, null],
+    ['0 125.5', null, null],
     // Rejected whole.
     ['1.234,5', null, null],
     ['1,234.5', null, null],
@@ -791,7 +799,7 @@ describe('D2: number entry', () => {
       await renderCard('r1');
       await commit('CO₂e factor A1–A3', '1.234');
       expect(carbonOf('r1')).toBeUndefined();
-      expect(alerts()).toEqual(['Enter the factor as a number.']);
+      expect(alerts()).toEqual(['This number can be read in two ways. Write it without a thousands separator and with , as the decimal sign.']);
       await commit('CO₂e factor A1–A3', '0.125');
       expect(carbonOf('r1')!.factors['A1-A3']).toBe(0.125);
       await commit('CO₂e factor A1–A3', '1,234');
@@ -801,7 +809,7 @@ describe('D2: number entry', () => {
       expect(carbonOf('r1')!.conversion!.factor).toBe(2400);
       await commit("Conversion from the row's unit", '2.400');
       expect(carbonOf('r1')!.conversion!.factor).toBe(2400);
-      expect(alerts()).toEqual(['The conversion must be a number greater than 0.']);
+      expect(alerts()).toEqual(['This number can be read in two ways. Write it without a thousands separator and with , as the decimal sign.']);
     } finally {
       setNumberFormatPreference('auto');
     }
@@ -889,4 +897,101 @@ describe('round 3', () => {
     expect(modified()).toBe(false);
     expect(carbonOf('r2')!.dataType).toBe('generic');
   });
+});
+
+
+// ── Strings round ───────────────────────────────────────────────────────────
+
+describe('wired strings', () => {
+  const ALERT = (texts: Record<'en' | 'sv', string>, lang: 'en' | 'sv') => texts[lang];
+
+  it('parser reasons: ambiguous versus invalid', () => {
+    expect(parseCarbonNumberDetailed('1.234', ',').reason).toBe('ambiguous');
+    expect(parseCarbonNumberDetailed('2,400', '.').reason).toBe('ambiguous');
+    expect(parseCarbonNumberDetailed('1.234,5', ',').reason).toBe('ambiguous');
+    expect(parseCarbonNumberDetailed('1,234.5', '.').reason).toBe('ambiguous');
+    expect(parseCarbonNumberDetailed('1.234.567', '.').reason).toBe('ambiguous');
+    expect(parseCarbonNumberDetailed('0 125', ',').reason).toBe('invalid');
+    expect(parseCarbonNumberDetailed('1.2.3', ',').reason).toBe('invalid');
+    expect(parseCarbonNumberDetailed('abc', ',').reason).toBe('invalid');
+    expect(parseCarbonNumberDetailed('', ',').reason).toBe('empty');
+    expect(parseCarbonNumberDetailed('1,234', ',')).toEqual({ value: 1.234, reason: null });
+  });
+
+  for (const lang of ['en', 'sv'] as const) {
+    it(`ambiguous number in factor and conversion (${lang}, comma notation)`, async () => {
+      await changeLanguage(lang);
+      setNumberFormatPreference('nl-NL');
+      try {
+        const text = ALERT({
+          en: 'This number can be read in two ways. Write it without a thousands separator and with , as the decimal sign.',
+          sv: 'Talet kan läsas på två sätt. Skriv det utan tusentalsavgränsare och med , som decimaltecken.',
+        }, lang);
+        await renderCard('r1');
+        const factorLabel = lang === 'en' ? 'CO₂e factor A1–A3' : 'Klimatfaktor A1–A3';
+        await commit(factorLabel, '1.234');
+        expect(carbonOf('r1')).toBeUndefined();
+        expect(alerts()).toEqual([text]);
+        const input = field(factorLabel);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(document.getElementById(input.getAttribute('aria-describedby')!)!.textContent).toBe(text);
+        expect(s().undoStack).toHaveLength(0);
+        // Other invalid input keeps the existing text.
+        await commit(factorLabel, '0 125');
+        expect(alerts()).toEqual([lang === 'en' ? 'Enter the factor as a number.' : 'Ange faktorn som ett tal.']);
+        expect(carbonOf('r1')).toBeUndefined();
+
+        await commit(factorLabel, '0,5');
+        await choose(lang === 'en' ? 'kg CO₂e per' : 'kg CO₂e per', 'kg');
+        const convLabel = lang === 'en' ? "Conversion from the row's unit" : 'Omräkning från radens enhet';
+        await commit(convLabel, '2.400');
+        expect(carbonOf('r1')!.conversion).toBeUndefined();
+        expect(alerts()).toEqual([text]);
+        expect(field(convLabel).getAttribute('aria-invalid')).toBe('true');
+      } finally {
+        setNumberFormatPreference('auto');
+      }
+    });
+
+    it(`invalid link, invalid date and "choose a unit" (${lang})`, async () => {
+      await changeLanguage(lang);
+      const link = ALERT({ en: 'Enter a web address that starts with http:// or https://.', sv: 'Ange en webbadress som börjar med http:// eller https://.' }, lang);
+      const date = ALERT({ en: 'Enter the date as YYYY-MM-DD.', sv: 'Ange datumet som ÅÅÅÅ-MM-DD.' }, lang);
+      const unit = ALERT({ en: "Choose the unit the factor is declared per. The row's unit cannot be used.", sv: 'Välj vilken enhet faktorn gäller per. Radens enhet går inte att använda.' }, lang);
+      await renderCard('r2');
+      const before = JSON.parse(JSON.stringify(carbonOf('r2')));
+      const linkLabel = lang === 'en' ? 'Link' : 'Länk';
+      await commit(linkLabel, 'javascript:alert(1)');
+      expect(alerts()).toEqual([link]);
+      expect(field(linkLabel).getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(field(linkLabel).getAttribute('aria-describedby')!)!.textContent).toBe(link);
+
+      const dateLabel = lang === 'en' ? 'Date of the data' : 'Datum för uppgiften';
+      // jsdom (like a browser) empties an invalid value in a date input; where the input falls back
+      // to text (no date picker), the raw text reaches the card. Simulate that fallback.
+      field(dateLabel).type = 'text';
+      await commit(dateLabel, '2025-02-30', 'blur');
+      expect(alerts()).toEqual([date]);
+      expect(document.getElementById(field(dateLabel).getAttribute('aria-describedby')!)!.textContent).toBe(date);
+      expect(JSON.parse(JSON.stringify(carbonOf('r2')))).toEqual(before);
+      expect(s().undoStack).toHaveLength(0);
+
+      await act(async () => root.unmount()); root = createRoot(node);
+      await renderCard('r3');
+      const factorLabel = lang === 'en' ? 'CO₂e factor A1–A3' : 'Klimatfaktor A1–A3';
+      await commit(factorLabel, '2');
+      expect(alerts()).toEqual([unit]);
+      expect(carbonOf('r3')).toBeUndefined();
+      const select = field<HTMLSelectElement>('kg CO₂e per');
+      expect(select.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(select.getAttribute('aria-describedby')!)!.textContent).toBe(unit);
+    });
+
+    it(`undo label for carbon edits (${lang})`, async () => {
+      await changeLanguage(lang);
+      await renderCard('r1');
+      await commit(lang === 'en' ? 'CO₂e factor A1–A3' : 'Klimatfaktor A1–A3', '1');
+      expect(s().undoStack[s().undoStack.length - 1].description).toBe(lang === 'en' ? 'Change carbon data' : 'Ändra klimatdata');
+    });
+  }
 });

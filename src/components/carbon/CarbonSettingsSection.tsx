@@ -9,9 +9,10 @@ import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/state/appStore';
 import { isCarbonEnabled, resolveReferenceArea } from '@/services/carbon/carbonSettings';
 import { formatCarbonConversion } from '@/utils/carbonFormat';
-import { setCarbonAreaProperty, setCarbonEnabled, usableAreaProperties } from './carbonActions';
+import { clearCarbonAreaProperty, setCarbonAreaProperty, setCarbonEnabled, usableAreaProperties } from './carbonActions';
 
 const NONE = '__none';
+const AUTO = '__auto';
 
 const box: React.CSSProperties = {
   border: '1px solid var(--theme-border)',
@@ -30,15 +31,15 @@ export function CarbonSettingsSection() {
   const chosen = schedule.carbon?.areaPropertyId;
   const usable = usableAreaProperties(schedule.projectProperties);
 
-  // Unset (absent) shows the BVO default it resolves to. When nothing resolves,
-  // or a chosen property is no longer usable, the select shows a blank "—", so
-  // the explicit "none" (null) stays a separate, choosable value.
-  // TODO(strings round): an "Automatic (BVO)" option would make the unset state
-  // explicit; no existing key fits.
+  // Three states: unset = "Automatic" (the BVO default, if one resolves), null =
+  // "None", a string = that property. A chosen property that is no longer usable
+  // shows a blank "—" until something else is chosen.
   let value: string;
   if (chosen === null) value = NONE;
   else if (typeof chosen === 'string') value = usable.some((p) => p.id === chosen) ? chosen : '';
-  else value = resolveReferenceArea(schedule)?.propertyId ?? '';
+  else value = AUTO;
+  const { areaPropertyId: _ignored, ...unsetCarbon } = schedule.carbon ?? { enabled: false };
+  const automatic = resolveReferenceArea({ ...schedule, carbon: unsetCarbon });
 
   return (
     <div style={box} className="carbon-settings">
@@ -58,9 +59,14 @@ export function CarbonSettingsSection() {
             className="oa-field"
             value={value}
             disabled={!on}
-            onChange={(e) => setCarbonAreaProperty(e.target.value === NONE ? null : e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === AUTO) clearCarbonAreaProperty();
+              else setCarbonAreaProperty(v === NONE ? null : v);
+            }}
           >
             {value === '' && <option value="" disabled>—</option>}
+            <option value={AUTO}>{automatic ? t('settings.areaAuto', { name: automatic.propertyName }) : t('settings.areaAutoNone')}</option>
             {usable.map((p) => (
               <option key={p.id} value={p.id}>{t('settings.areaOption', { name: p.name, value: formatCarbonConversion(p.value as number) })}</option>
             ))}

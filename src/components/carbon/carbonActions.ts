@@ -37,37 +37,53 @@ export const CARBON_DECLARED_UNITS: readonly CostUnit[] = ['st', 'm', 'mÂ²', 'mÂ
  * A number typed (or pasted) by the user. Never guesses, never truncates:
  *  - the number locale's own decimal separator is always the decimal separator;
  *  - spaces (normal U+0020, no-break U+00A0, narrow no-break U+202F, thin
- *    U+2009) group digits only as a head of 1-3 digits followed by groups of
- *    exactly three (`2 400`, `12 345 678`, `2 400,5`); any other space between
- *    digits (`10 20`, `1 0000`) rejects the whole text;
+ *    U+2009) group digits only as a head of 1-3 digits that does not start
+ *    with 0, followed by groups of exactly three (`2 400`, `12 345 678`,
+ *    `2 400,5`); any other space between digits (`10 20`, `1 0000`, `0 125`,
+ *    `012 345`) rejects the whole text. Ungrouped leading zeros (`007`) are fine;
  *  - the OTHER separator ('.' in a comma locale, ',' in a point locale) is a
  *    decimal separator only when that is unambiguous: not exactly three digits
  *    after it; or an integer part of zeros (`0.125`, `00.125`) or none (`.125`);
  *    or an ungrouped integer part of four or more digits (`1234.567`, which
  *    cannot be grouping);
- *  - the ambiguous form (`1.234`, `2,400` with the other separator) is
- *    rejected, as is more than one separator (`1.234,5`), a trailing
- *    separator (`5.`), exponent notation, a unit, non-ASCII digits, a lone sign.
- * A leading '+', '-' or U+2212 minus is allowed. Null when the text is not
- * such a number (empty text included). Explicit 0 is 0.
+ *  - the ambiguous form (`1.234`, `2,400` with the other separator, or a
+ *    separator used as thousands grouping: `1.234,5`, `1,234.5`, `1.234.567`)
+ *    is rejected with reason 'ambiguous'; anything else that is not such a
+ *    number (a trailing separator `5.`, exponent notation, a unit, non-ASCII
+ *    digits, a lone sign) with reason 'invalid'; empty text with 'empty'.
+ * A leading '+', '-' or U+2212 minus is allowed. Explicit 0 is 0.
  */
-export function parseCarbonNumber(text: string, decimal: ',' | '.' = decimalSeparator()): number | null {
+export type CarbonNumberParse =
+  | { value: number; reason: null }
+  | { value: null; reason: 'empty' | 'ambiguous' | 'invalid' };
+
+const GROUP_SPACE = '[ \u00a0\u202f\u2009]';
+const NUMBER_RE = new RegExp(`^([+-]?)((?:[1-9][0-9]{0,2}(?:${GROUP_SPACE}[0-9]{3})+)|[0-9]*)(?:([.,])([0-9]+))?$`);
+/** Digits grouped by '.' or ',' (head 1-3 digits, not starting with 0), optionally followed by the other separator and decimals. */
+const SEPARATOR_GROUPING_RE = /^[+-]?[1-9][0-9]{0,2}(?:(?:\.[0-9]{3})+(?:,[0-9]+)?|(?:,[0-9]{3})+(?:\.[0-9]+)?)$/;
+
+export function parseCarbonNumberDetailed(text: string, decimal: ',' | '.' = decimalSeparator()): CarbonNumberParse {
   const s = text.trim().replace(/\u2212/g, '-');
-  const m = /^([+-]?)((?:[0-9]{1,3}(?:[ \u00a0\u202f\u2009][0-9]{3})+)|[0-9]*)(?:([.,])([0-9]+))?$/.exec(s);
-  if (!m) return null;
+  if (s === '') return { value: null, reason: 'empty' };
+  const m = NUMBER_RE.exec(s);
+  if (!m) return { value: null, reason: SEPARATOR_GROUPING_RE.test(s) ? 'ambiguous' : 'invalid' };
   const [, sign, intRaw, sep, frac] = m;
-  if (intRaw === '' && !sep) return null; // a lone sign, or nothing
+  if (intRaw === '' && !sep) return { value: null, reason: 'invalid' }; // a lone sign
   const grouped = /[^0-9]/.test(intRaw);
   const intDigits = intRaw.replace(/[^0-9]/g, '');
   if (sep && sep !== decimal && frac.length === 3) {
     const zeroOrNone = /^0*$/.test(intDigits);
     const longUngrouped = !grouped && intDigits.length >= 4;
-    // Ambiguous: `1.234` in a comma locale could be 1234 (grouping) or 1.234. Rejected, nothing guessed.
-    // TODO(strings round): a clearer message than error.invalidFactor for this case.
-    if (!zeroOrNone && !longUngrouped) return null;
+    // `1.234` in a comma locale could be 1234 (grouping) or 1.234: rejected, nothing guessed.
+    if (!zeroOrNone && !longUngrouped) return { value: null, reason: 'ambiguous' };
   }
   const n = Number(`${sign === '-' ? '-' : ''}${intDigits || '0'}${sep ? `.${frac}` : ''}`);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? { value: n, reason: null } : { value: null, reason: 'invalid' };
+}
+
+/** The number, or null when the text is not one (see parseCarbonNumberDetailed for the rules). */
+export function parseCarbonNumber(text: string, decimal: ',' | '.' = decimalSeparator()): number | null {
+  return parseCarbonNumberDetailed(text, decimal).value;
 }
 
 /** A number as edit text in the app's notation. Unlike formatNumberForEdit, 0 is "0". */
@@ -258,7 +274,7 @@ export function writeCarbon(itemId: string, next: CarbonAssignment | undefined):
   if (!item) return false;
   const current: unknown = (item as { carbon?: unknown }).carbon;
   if (next === undefined ? current === undefined : sameJson(current, next)) return false;
-  s.pushHistory(s.items, i18next.t('carbon:card.title'));
+  s.pushHistory(s.items, i18next.t('carbon:card.undoLabel'));
   // updateItem's value type predates `carbon`; it spreads any value onto the row.
   // Undefined leaves `carbon: undefined` on the row, which is "no carbon" and is
   // not written to the file (JSON drops undefined).
@@ -299,6 +315,16 @@ export function setCarbonAreaProperty(areaPropertyId: string | null): void {
   if (!current) return;
   if (current.areaPropertyId === areaPropertyId) return;
   s.setSchedule({ carbon: { ...current, areaPropertyId } });
+  markDocumentModified();
+}
+
+/** Back to the automatic area (the BVO default): removes `areaPropertyId`, touches nothing else. */
+export function clearCarbonAreaProperty(): void {
+  const s = useAppStore.getState();
+  const current = s.schedule.carbon;
+  if (!current || !Object.prototype.hasOwnProperty.call(current, 'areaPropertyId')) return;
+  const { areaPropertyId: _removed, ...rest } = current;
+  s.setSchedule({ carbon: rest });
   markDocumentModified();
 }
 

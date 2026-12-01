@@ -15,7 +15,7 @@ import { useAppStore } from '@/state/appStore';
 import { createDefaultSchedule } from '@/data/defaultBudget';
 import type { CostItem, CostSchedule, ProjectProperty } from '@/types/costModel';
 import type { CarbonAssignment } from '@/types/carbonModel';
-import i18next from '@/i18n/config';
+import { changeLanguage } from '@/i18n/config';
 
 vi.mock('@/hooks/useFileOperations', () => ({ useFileOperations: () => ({ saveFile: vi.fn() }) }));
 
@@ -59,7 +59,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  await i18next.changeLanguage('en');
+  await changeLanguage('en');
   useCarbonUiStore.setState({ cardFocusRequest: null, reportOpen: false });
   node = document.createElement('div'); document.body.append(node); root = createRoot(node);
 });
@@ -116,16 +116,16 @@ describe('settings box in Project details', () => {
     expect(s().schedule.carbon).toEqual({ enabled: false });
   });
 
-  it('area selector: m² properties with a value; none = null; unset = BVO default', async () => {
+  it('area selector: automatic (unset), m² properties with a value, none = null', async () => {
     load(items(5, null), {
       carbon: { enabled: true },
       projectProperties: [bvo(145), bvo(null, 'empty', 'BTA'), { id: 'len', name: 'Length', value: 20, unit: 'm' } as ProjectProperty, bvo(90, 'loa', 'LOA')],
     });
     await render(<CarbonSettingsSection />);
     const select = () => node.querySelector<HTMLSelectElement>('select')!;
-    expect([...select().options].map((o) => norm(o.textContent))).toEqual(['BVO – 145 m²', 'LOA – 90 m²', 'None (do not show per m²)']);
-    // Unset: the BVO default is shown, nothing is stored.
-    expect(select().value).toBe('bvo');
+    expect([...select().options].map((o) => norm(o.textContent))).toEqual(['Automatic (BVO)', 'BVO – 145 m²', 'LOA – 90 m²', 'None (do not show per m²)']);
+    // Unset: "Automatic", nothing is stored.
+    expect(select().value).toBe('__auto');
     expect('areaPropertyId' in s().schedule.carbon!).toBe(false);
 
     await act(async () => { select().value = 'loa'; select().dispatchEvent(new Event('change', { bubbles: true })); });
@@ -135,6 +135,27 @@ describe('settings box in Project details', () => {
     await act(async () => { select().value = '__none'; select().dispatchEvent(new Event('change', { bubbles: true })); });
     expect(s().schedule.carbon).toEqual({ enabled: true, areaPropertyId: null });
     expect(select().value).toBe('__none');
+
+    // Back to automatic: the key goes, nothing else changes.
+    s().updateDocument('doc', { isModified: false });
+    await act(async () => { select().value = '__auto'; select().dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(s().schedule.carbon).toEqual({ enabled: true });
+    expect('areaPropertyId' in s().schedule.carbon!).toBe(false);
+    expect(select().value).toBe('__auto');
+    expect(modified()).toBe(true);
+  });
+
+  it('automatic from an explicit property removes only the key; Swedish label', async () => {
+    await changeLanguage('sv');
+    load(items(5, null), { carbon: { enabled: false, areaPropertyId: 'loa' }, projectProperties: [bvo(145), bvo(90, 'loa', 'LOA')] });
+    await render(<CarbonSettingsSection />);
+    const select = node.querySelector<HTMLSelectElement>('select')!;
+    expect(select.value).toBe('loa');
+    expect(norm(select.options[0].textContent)).toBe('Automatisk (BVO)');
+    // Disabled while off, so switch on first; enabled must stay as it is otherwise.
+    await act(async () => { useAppStore.setState({ schedule: { ...s().schedule, carbon: { enabled: true, areaPropertyId: 'loa' } } }); });
+    await act(async () => { select.value = '__auto'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(s().schedule.carbon).toEqual({ enabled: true });
   });
 
   it('no usable area: the hint text', async () => {
@@ -286,11 +307,13 @@ describe('round 2: header states, all variants, area unset vs none', () => {
     expect(norm(block().querySelector('.carbon-header-detail')!.textContent)).toBe('No rows with carbon data yet');
   });
 
-  it('unset area with no BVO shows a blank, so the explicit "none" can be chosen', async () => {
+  it('unset area with no BVO: "Automatic (no BVO found)", and the explicit "none" can be chosen', async () => {
     load(items(5, null), { carbon: { enabled: true }, projectProperties: [bvo(90, 'loa', 'LOA')] });
     await render(<CarbonSettingsSection />);
     const select = node.querySelector<HTMLSelectElement>('select')!;
-    expect(select.value).toBe('');
+    expect(select.value).toBe('__auto');
+    expect(norm(select.options[0].textContent)).toBe('Automatic (no BVO found)');
+    expect([...select.options].some((o) => o.value === '')).toBe(false);
     await act(async () => { select.value = '__none'; select.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(s().schedule.carbon).toEqual({ enabled: true, areaPropertyId: null });
   });
