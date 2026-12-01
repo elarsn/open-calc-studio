@@ -84,6 +84,22 @@ Open Report and choose a report layout from Reports, such as main contract, tend
 
 Use the bottom Spreadsheet tab or + button to create a supporting sheet. The Spreadsheet ribbon provides formatting. Right-click a sheet tab to rename or delete it. Save the estimate to preserve its sheets. A supporting calculation does not change an estimate quantity merely because it exists: check any quantity link and its resulting value.
 
+## Embodied carbon (Stadsverkstad fork)
+
+Only in the Stadsverkstad fork. The estimate can show embodied carbon (kg CO₂e) next to cost. Scope, as the report states it: “This is a carbon estimate for early design stages. It covers the product stage A1–A3 for the resources that have a CO₂e factor in the estimate. Transport, construction, use and end of life are not included, nor are labour, equipment, markups or VAT. Rows without a factor are not counted and are listed under “Missing and errors”. The result is a basis for calculation. It is not a certified life cycle assessment (LCA) and not a climate declaration.” Costs are never changed by it. The app does not fetch carbon data; you enter factors or take them from a JSON library.
+
+**Switch it on** per estimate with **Carbon** in the Project group of the Budget tab, or with **Calculate carbon in this estimate** in Budget → Project details. The same dialog sets **Area for kg CO₂e/m²**: **Automatic (BVO)** uses a key figure named BVO in m² with a value; you can pick another m² key figure or **None (do not show per m²)**. Two read-only columns appear at the right of the grid: **CO₂e factor** and **kg CO₂e**.
+
+**Enter a factor.** Select a resource row and open **Carbon data** in the Properties panel (or double-click a carbon cell, or press Enter on it). Only **CO₂e factor A1–A3** is required; next to it, **kg CO₂e per** sets the declared unit (default: the row's unit). Fill in **Data type**, **Source**, **Version** and **Date of the data** where you can. A row without a source still counts; the report says “source missing”. Changing a factor or its unit by hand sets the data type to **Own value**. A factor of 0 is a real 0 and counts.
+
+**Tags.** **missing**: the row has no factor; it is left out of the sum, never counted as zero. **partial**: a post, chapter or total where not every row has a factor; the number is the sum of the rows that have one. **error**: the row's data cannot be calculated, usually a unit problem. Click a tag to open the row's card. Labour and equipment without a factor are outside A1–A3 and are not counted.
+
+**Units are never assumed.** Same unit: used as is. kg/ton and m/km: built-in. Anything else, such as a row in m³ with a factor per kg, needs **Conversion from the row's unit** (e.g. `1 m³ = 2400 kg`). If the row's unit changes later, the card asks for the conversion again. Numbers that can be read two ways (such as `1.234` where the comma is the decimal sign) are refused.
+
+**Summary and report.** The header shows **Carbon · A1–A3** next to the cost total: the sum, how many rows have a factor (“14 of 18 rows”), and kg CO₂e/m² when an area is set. It covers the same rows as the cost total, including the active variant; with variants on and none active it says “all variants”. Click it, or **Carbon** in Reports → Reporting, to open the carbon estimate: scope, summary, by chapter, variants (when on), factors and sources, assumptions, missing and errors, and what is not counted. **Copy table** copies the factors table; **Print** prints the report.
+
+**Switch it off** with the same button. The data on the rows is kept and comes back when you switch it on again. An estimate that never had carbon on is saved without any carbon fields. Details: [file format](ifccalc-formaat.md#klimaatgegevens-carbon-stadsverkstad-fork), [library format](price-library-format.md#embodied-carbon-on-an-article-stadsverkstad-fork).
+
 ## Keyboard shortcuts
 
 Use Command instead of Ctrl on macOS. Browser or operating-system shortcuts may take precedence.

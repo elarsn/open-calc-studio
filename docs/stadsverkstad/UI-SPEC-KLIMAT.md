@@ -343,7 +343,7 @@ Ny namnrymd `carbon`: `src/i18n/locales/{en,sv,nl}/carbon.json` (nya filer). Öv
 | `src/components/grid/GridHeader.tsx` | läsa flaggan och skicka den (2 rader) | A |
 | `src/components/grid/GridCell.tsx` | `{carbonCellContent(column.key, item, isChapterFooter) ?? getValue()}` i den vanliga cellens `span` (1 rad + import) | A |
 | `src/components/grid/useGridNavigation.ts` | skicka flaggan (1 rad), Enter/F2 på klimatkolumn öppnar kortet (1 rad) | A |
-| `src/components/panels/PropertiesPanel.tsx` | `<CarbonCard key={item.id} item={item} />` efter `PriceOriginCard` (1 rad + import) | B |
+| `src/components/panels/PropertiesPanel.tsx` | ``<CarbonCard key={`carbon-${item.id}`} item={item} />`` efter `PriceOriginCard` (1 rad + import). *Rättat 2026-12-01: tidigare stod `key={item.id}`, som gav två syskon samma nyckel. Se "Ändringar efter godkännandet".* | B |
 | `src/components/ribbon/HomeTab.tsx` | `<CarbonRibbonToggle />` i gruppen Projekt, `<CarbonSettingsSection />` i dialogen Projektuppgifter (2 rader + import) | B |
 | `src/components/layout/WorkspaceHeader.tsx` | `<CarbonHeaderTotal />` före kostnadsblocket (1 rad + import) | B |
 | `src/components/mobile/MobileWorkspace.tsx` | `<CarbonMobileSummary />` efter `mobile-summary` (1 rad + import) | B |
@@ -384,3 +384,57 @@ A skapar de delade filerna och går först. B och C kan sedan gå parallellt. `c
 - **Vyn `inschrijfstaat`** har kolumner i koden men ingen knapp i menyfliken. Den är ritad efter koden.
 - **Utskrift i skrivbordsappen** via `printHtmlInPage` är inte provkörd. I dag används den vägen bara i webbversionen.
 - Skärmbilderna i skrivbordsbredd togs nedskalade. Mått och färger är avlästa ur koden och ur beräknade stilar.
+
+## Ändringar efter godkännandet
+
+2026-12-01. Punkter där det byggda gränssnittet skiljer sig från texten ovan, avstämda mot koden på `feat/embodied-carbon`. Specifikationen ovan är i övrigt orörd, utom raden för `PropertiesPanel.tsx` i avsnitt 9.
+
+**Rutnät och talformat**
+
+| Ändring | Varför |
+|---|---|
+| `CarbonCard` monteras med egen nyckel, ``key={`carbon-${item.id}`}``, inte `key={item.id}`. | Raden i avsnitt 9 gav två syskon i panelen samma nyckel, och panelen gick sönder. |
+| Klimatfaktor från 1 000 och uppåt visas som helt tal (`1 234`), inte med tre gällande siffror. | Tre gällande siffror skulle runda bort heltalssiffror (`1 230` för 1 234). |
+| Faktorn i verktygstipsets formel visas med upp till sex gällande siffror. | Multiplikationen i tipset ska gå att räkna efter och ge det visade resultatet. |
+| Fokusbegäran till kortet görs bara för rader som har ett kort (resursrad, post, kapitel). Märken på rader utan kort, till exempel en upprullad textrad på rotnivå, är ramade ord utan knappfunktion. | En knapp som inte leder någonstans är vilseledande och går inte att nå med tangentbordet på ett meningsfullt sätt. |
+| Märket i totalraden öppnar klimatkalkylen, med den nya nyckeln `cell.openReport` som åtgärdstext. | Totalraden har ingen enskild rad vars kort kan ta fokus. |
+| Post, kapitel och total visar `[FEL]` i stället för `[SAKNAS]` när alla tillämpliga rader under är i fel och ingen saknar faktor. Gäller rutnät, kort, huvud och rapport. | "Saknas" vore fel ord när faktorerna finns men inte går att räkna. |
+
+**Kortet**
+
+| Ändring | Varför |
+|---|---|
+| Byte av deklarerad enhet sätter också datatypen till Egen (inte bara byte av faktorns värde), och tar bort en sparad omräkning. | En källas tal per kg är inte dess tal per m³; omräkningen betyder inte längre samma sak. |
+| Strikt tolkning av tal: ett tal som kan läsas på två sätt (`1.234` med komma som decimaltecken, `1.234,5`) avvisas med `error.ambiguousNumber`. Mellanslag får bara gruppera tusental i grupper om tre. | Programmet får aldrig gissa ett värde; ett feltolkat tusental ger fel med faktor 1 000. |
+| Den deklarerade enheten kan väljas innan faktorn skrivs. Har raden en enhet som inte går att deklarera per (`%`, `pm`, okänd) väntar faktorn och kortet ber om enhet (`error.chooseUnit`). | Specifikationen förutsatte att radens enhet alltid går att använda. |
+| Länk och datum valideras: bara `http`/`https` (`error.invalidLink`), datum som riktigt kalenderdatum ÅÅÅÅ-MM-DD (`error.invalidDate`). Datumfältet är ett datumfält. | Värdet kan visas som länk och skrivas i rapporten; ogiltiga värden ska inte sparas. |
+| "Nästa rad utan faktor" finns också på skrivskyddade kort (post, kapitel, naken post) och på kortet för oläsbar data. Den hoppar till nästa rad med `[SAKNAS]` eller `[FEL]`, börjar om uppifrån, och lägger fokus i den radens kort (faktorfältet, omräkningsfältet vid enhetsfel, eller knappen på ett skrivskyddat kort). | Kedjan ska inte ta slut på en rad som saknar faktorfält. |
+| Klimatdata som inte går att läsa (från en fil) ger `error.generic` och bara knappen "Ta bort klimatdata". | Fall som specifikationen inte tog upp; ingen gissning om vad datan skulle betyda. |
+| Arbete och maskiner som redan har klimatdata (till exempel från ett bibliotek) får redigerbart kort och räknas med. Bara utan klimatdata visas "ej tillämpligt". | Beräkningen räknar en rad som har en faktor; kortet ska visa det som räknas. |
+| Ångra-steget heter "Ändra klimatdata" (`card.undoLabel`). | Ångra-listan behöver en text. |
+
+**Inställningar, huvud och rapport**
+
+| Ändring | Varför |
+|---|---|
+| Ytvalet har ett eget val "Automatisk (BVO)" / "Automatisk (ingen BVO hittad)" (`settings.areaAuto`, `settings.areaAutoNone`). Ett valt nyckeltal som slutat gälla visas som "—". Listan är låst medan klimat är av. | Tillståndet "inget valt, använd BVO" måste gå att se och att välja tillbaka. |
+| Huvudet utan täckta rader men med fel visar täckningen på tredje raden, inte "Inga rader med klimatdata ännu". | Det finns data; den går bara inte att räkna. |
+| Rapportdialogen visar högst 1 000 rader i Faktorer och källor och i Saknas och fel, med upplysningen `report.truncated`. Utskrift och "Kopiera tabell" tar med alla. | Mycket stora kalkyler gjorde dialogen trög. |
+| "Per kapitel" får en sista rad "Rader utanför kapitel" (`report.outsideChapters`) för resursrader på rotnivå. | Annars saknades deras kostnad och klimat i tabellen. |
+| Varianter visas med namnet som sökväg genom överordnade varianter ("Optionsgrupp 1 / Option A"); rotgrenen `main` utelämnas i underordnade namn. | Samma namn kan finnas i flera grupper. |
+| Rapporten varnar när faktorerna använder olika indikatorer (`report.mixedIndicators`, `report.indicatorUnrecognised`). | Summan blandar då indikatorer. |
+| Fler orsaker i Saknas och fel (`report.reason.invalid`, `quantity`, `nonFinite`, `staleConversion`, `stage`). | Beräkningen skiljer på fler fel än de tre i specifikationen. |
+| Rapporten byggs först när rapportspråket har lästs in (`report.loading`). | Annars kunde den visas eller skrivas ut med fel språk. |
+
+**Texter och språkfiler**
+
+| Ändring | Varför |
+|---|---|
+| Utöver `cell.openReport` kom 23 nycklar till i en integrationsrunda: `card.undoLabel`; `error.ambiguousNumber`, `error.invalidLink`, `error.invalidDate`, `error.chooseUnit`; `settings.areaAuto`, `settings.areaAutoNone`; `report.outsideChapters`, `report.mixedIndicators`, `report.indicatorUnrecognised`; `report.col.kg`, `report.col.dataType`, `report.col.coverage`, `report.col.perM2`, `report.col.assumption`, `report.col.estimate`; `report.reason.invalid`, `report.reason.quantity`, `report.reason.nonFinite`, `report.reason.staleConversion`, `report.reason.stage`; `report.loading`, `report.truncated`. | Behövdes för ändringarna ovan och för rapportens kolumnrubriker. |
+| Alla 40 språk har `carbon.json`; 37 av dem är kopior av den engelska. | Det befintliga testet för språkparitet kräver samma filer i alla språk. |
+
+**Utanför specifikationen**
+
+| Ändring | Varför |
+|---|---|
+| Biblioteksval (paket D): väljs en biblioteksartikel med `carbon` i resursväljaren får den nya raden en egen kopia av klimatdatan, i samma ångra-steg som priset. Inget nytt gränssnitt; kortet visar datan som vanligt. | Planen (1.1) kräver att ett bibliotek kan bära både pris och klimatfaktor; specifikationen tog inte upp det. |
