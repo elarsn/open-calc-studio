@@ -6,6 +6,7 @@ import type { ResourceLibraryItem, ResourceType } from '@/types/costModel';
 import { formatCurrency } from '@/utils/formatting';
 import { formatUnit } from '@/i18n/formatUnit';
 import { capturePriceOrigin } from '@/services/pricing/priceUpdates';
+import { withCarbonFromLibraryPick } from '@/services/carbon/carbonFromLibrary';
 import { activeLibrariesOf, COUNTRY_LIBRARY, ENGLISH_LIBRARY, hasPriceLibrary, isBuiltInLibraryItem, libraryOfCountry, priceCountryOf } from '@/services/pricing/priceLibraries';
 import { libraryChoiceName, PriceLibraryPanel, useOwnLibraries, type PanelMessage } from './PriceLibraryPanel';
 import { Banner } from './Banner';
@@ -154,7 +155,8 @@ export const ResourcePicker: React.FC = () => {
         store.updateItem(newId, 'normFactor', 1);
         store.updateItem(newId, 'normDivisor', 1);
       }
-      useAppStore.setState(s => ({ items: s.items.map(row => row.id === newId ? { ...row, priceOrigin } : row) }));
+      // Carbon follows the article in the same update, so it is undone with the price.
+      useAppStore.setState(s => ({ items: s.items.map(row => row.id === newId ? withCarbonFromLibraryPick({ ...row, priceOrigin }, item, priceOrigin?.appliedAt ?? new Date().toISOString()) : row) }));
     }
     closeResourcePicker();
   }, [target, pushHistory, items, addRegel, closeResourcePicker, t]);
