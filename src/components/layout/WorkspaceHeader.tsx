@@ -7,6 +7,7 @@ import { uiText } from '@/i18n/uiText';
 import { workspaceTitle, WorkspaceIcon } from './WorkspaceNavigation';
 import { useMoney } from '@/hooks/useMoney';
 import { useVariantItems } from '@/hooks/useVariantItems';
+import { CarbonHeaderTotal } from '@/components/carbon/CarbonHeaderTotal';
 
 export function WorkspaceHeader() {
   const { t } = useTranslation();
@@ -27,6 +28,7 @@ export function WorkspaceHeader() {
       <h1 className="oa-heading oa-heading--page" title={schedule.projectName || doc?.fileName}>{schedule.projectName || doc?.fileName}</h1>
       <span className="workspace-document-status"><span className={`workspace-status-dot${doc?.isModified ? ' is-modified' : ''}`} /><span>{doc?.isModified ? uiText('shell.unsaved', 'Unsaved changes') : doc?.filePath || doc?.hostFile ? uiText('shell.saved', 'Saved') : uiText('shell.local', 'Local document')}</span></span>
     </div>
+    <CarbonHeaderTotal />
     <div className="workspace-total"><span className="oa-mono-label">{uiText('shell.total', 'Estimate · excl. VAT')}</span><strong className="oa-number">{formatted}</strong></div>
     <button className="oa-button oa-button--primary workspace-save" onClick={() => void saveFile()}><WorkspaceIcon path="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8" />{t('save')}</button>
   </header>;

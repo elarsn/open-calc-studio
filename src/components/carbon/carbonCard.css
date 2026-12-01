@@ -1,0 +1,58 @@
+/* Carbon card, header block and mobile line (Stadsverkstad fork).
+   UI-SPEC-KLIMAT.md sections 2, 3 and 7. Existing variables only; the frame
+   and heading come from .quantity-origin-card. State is carried by words. */
+
+/* ── Card ── */
+.carbon-card { container-type: inline-size; }
+.carbon-card:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
+.carbon-card p { margin: 0; }
+.carbon-card-value { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.carbon-card-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.carbon-card-formula { font-family: var(--oa-font-numbers); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.carbon-card-field { display: grid; gap: 4px; min-width: 0; }
+.carbon-card-field .oa-field { width: 100%; }
+.carbon-card-factor-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.carbon-card-factor-row > span, .carbon-card-per { white-space: nowrap; color: var(--oa-text-secondary); }
+.carbon-card-factor-row .oa-field.carbon-card-number { flex: 1 1 72px; width: auto; min-width: 0; font-family: var(--oa-font-numbers); font-variant-numeric: tabular-nums; }
+.carbon-card-factor-row .oa-field.carbon-card-unit { flex: 0 1 84px; width: auto; min-width: 64px; }
+.carbon-card-help { font-size: var(--oa-size-label); }
+/* Version and date share a row once the card is wider than 260 px. */
+.carbon-card-pair { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@container (min-width: 260px) { .carbon-card-pair { grid-template-columns: 1fr 1fr; } }
+.carbon-card-more { display: grid; gap: 8px; }
+.carbon-card-more[open] > summary { margin-bottom: 8px; }
+.carbon-card-more > .carbon-card-field + .carbon-card-field { margin-top: 8px; }
+.carbon-card-link { overflow-wrap: anywhere; font-size: var(--oa-size-label); }
+.carbon-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.carbon-card-error { padding: 6px 8px; border-inline-start: 3px solid var(--oa-error); background: var(--oa-error-tint); color: var(--oa-text); border-radius: var(--oa-radius-small); }
+.carbon-card-notice { padding: 6px 8px; border-inline-start: 3px solid var(--oa-warning); background: var(--oa-hover); border-radius: var(--oa-radius-small); }
+.carbon-card-list ul { margin: 6px 0 0; }
+.carbon-card-list li { padding: 0; background: transparent; margin: 2px 0; }
+.carbon-card-jump { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: flex-start; text-align: start; height: auto; min-height: 24px; }
+.carbon-card-jump > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carbon-card-jump:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
+
+/* A tag that is a word, not a button (inside another button or in the card). */
+.carbon-tag--static { display: inline-block; cursor: inherit; vertical-align: middle; }
+.carbon-tag--static:hover { text-decoration: none; }
+
+/* ── Header block next to the cost total (same .workspace-total rules) ── */
+.carbon-header-total {
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  cursor: pointer; border-radius: var(--oa-radius-small);
+}
+.carbon-header-total:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 4px; }
+.carbon-header-total > strong { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.carbon-header-detail { font-size: 11px; color: var(--oa-text-secondary); white-space: nowrap; }
+/* Low windows: the header is one line; the third line goes first, the number with its tag stays. */
+@media (max-height: 760px) {
+  .carbon-header-detail { display: none; }
+}
+
+/* ── Mobile line ── */
+.carbon-mobile-summary strong { display: inline-flex; align-items: center; gap: 6px; }
+/* `.mobile-summary span` (secondary grey) would otherwise win over the number and the tag:
+   the number takes the cost total's colour, the tag keeps its own. */
+.mobile-summary.carbon-mobile-summary strong > .carbon-mobile-value { color: inherit; }
+.mobile-summary.carbon-mobile-summary strong > .carbon-tag--warning { color: var(--oa-warning); }
+.mobile-summary.carbon-mobile-summary strong > .carbon-tag--error { color: var(--oa-error); }

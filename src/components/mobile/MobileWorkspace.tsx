@@ -18,6 +18,7 @@ import { useMoney } from '@/hooks/useMoney';
 import { mobileCellDisplay } from './mobileCellDisplay';
 import { isEmbedded } from '@/lib/hostRoot';
 import { useVariantItems } from '@/hooks/useVariantItems';
+import { CarbonMobileSummary } from '@/components/carbon/CarbonMobileSummary';
 
 type MobileTab = 'wizard' | 'budget' | 'sheets' | 'prompt' | 'review';
 const units: CostUnit[] = ['st', 'm', 'm²', 'm³', 'kg', 'ton', 'uur', 'dgn', 'km', 'keer', 'ls', 'week', 'mnd', 'post', '%', 'pm'];
@@ -319,6 +320,7 @@ export function MobileWorkspace() {
         {tab === 'budget' && <div className="mobile-panel">
           <ReviewReturnBar />
           <div className="mobile-summary"><span>{t('mobile.estimateTotal')}</span><strong>{money.format(total)}</strong></div>
+          <CarbonMobileSummary />
           <div className="mobile-budget-tools"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('mobile.searchItems')} aria-label={t('mobile.searchItems')} /><button type="button" className="mobile-primary" aria-expanded={addMenu} onClick={() => setAddMenu((value) => !value)}>+ {t('mobile.add')}</button></div>
           {addMenu && <div className="mobile-add-menu"><button type="button" onClick={() => add('chapter')}>{t('mobile.addChapter')}</button><button type="button" onClick={() => add('post')}>{t('mobile.addPost')}</button><button type="button" onClick={() => add('rule')}>{t('mobile.addRule')}</button></div>}
           <div className="mobile-item-list">{visible.slice(0, pageLimit).map((item) => {

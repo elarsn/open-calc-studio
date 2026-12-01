@@ -16,6 +16,8 @@ import RibbonButtonStack from "./RibbonButtonStack";
 import { clipboardIcon, cutIcon, copyIcon, undoIcon, redoIcon, addChapterIcon, addBegrotingspostIcon, addBewakingspostIcon, addRegelIcon, addTekstregelIcon, addWitregelIcon, addMeasurementLineIcon, deleteIcon, settingsIcon, companyIcon, viewStIcon, viewWpCalcIcon, exportIcon, trackChangesIcon, clearMarksIcon, rowHighlightIcon, cellHighlightIcon, branchIcon, optionSetIcon } from "./icons";
 import { useAppStore } from "../../state/appStore";
 import { updateAllExcelLinks } from "../../services/excel/excelLinkService";
+import { CarbonRibbonToggle } from "@/components/carbon/CarbonRibbonToggle";
+import { CarbonSettingsSection } from "@/components/carbon/CarbonSettingsSection";
 
 export default function HomeTab() {
   const { t } = useTranslation("ribbon");
@@ -529,6 +531,7 @@ export default function HomeTab() {
             active={branchesOn}
             onClick={toggleBranchesEnabled}
           />
+          <CarbonRibbonToggle />
           <RibbonButton
             icon={optionSetIcon}
             label={t('home.optionSet')}
@@ -547,6 +550,7 @@ export default function HomeTab() {
 
       <Modal open={showProject} onClose={() => setShowProject(false)} title={t('home.projectData')}>
         <ProjectInfoSettings />
+        <CarbonSettingsSection />
       </Modal>
 
       <Modal open={showPriceDialog} onClose={() => setShowPriceDialog(false)} title={t('home.priceDialogTitle')} className="rapport-props-dialog">
