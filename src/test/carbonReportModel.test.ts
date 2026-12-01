@@ -2,7 +2,7 @@
 // (UI-SPEC-KLIMAT.md sections 5 and 6, package C).
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18next from '@/i18n/config';
-import { recalculateItems, getStaartBreakdown } from '@/services/calculation/calculator';
+import { recalculateItems, getStaartBreakdown, getKostprijs } from '@/services/calculation/calculator';
 import { calculateCarbon, calculateCarbonForBranch } from '@/services/carbon/carbonCalculation';
 import { variantCalculatedItems } from '@/services/grid/variantTotals';
 import { formatUnit } from '@/i18n/formatUnit';
@@ -17,6 +17,7 @@ import {
   tsvCell,
   safeHttpUrl,
   variantPathName,
+  OUTSIDE_CHAPTERS_ID,
   type CarbonReportModel,
   type CarbonReportT,
 } from '@/components/carbon/carbonReportModel';
@@ -160,7 +161,9 @@ describe('carbon report model', () => {
 
   it('mixed indicators give a notice; no factor at all marks the report empty', () => {
     const items = fixture().map((i) => (i.id === 'r2' ? { ...i, carbon: { ...i.carbon!, indicator: 'GWP-total' as const } } : i));
-    expect(build(items, schedule()).mixedIndicatorNotice).toBe('Indicator: Not stated, GWP-total');
+    expect(build(items, schedule()).mixedIndicatorNotice).toBe('The factors use different indicators (Not stated, GWP-total). The sum mixes them and should be read with care.');
+    const odd = items.map((i) => (i.id === 'r0' ? { ...i, carbon: { ...i.carbon!, indicator: 'GWP-xyz' as never } } : i));
+    expect(build(odd, schedule()).mixedIndicatorNotice).toBe('The factors use different indicators (Not stated, unknown indicator, GWP-total). The sum mixes them and should be read with care.');
     const none = fixture().map((i) => ({ ...i, carbon: undefined }));
     const m = build(none, schedule());
     expect(m.empty).toBe(true);
@@ -183,7 +186,7 @@ describe('carbon report model', () => {
     expect(factorsTableTsv(m)).not.toContain('[object Object]');
     // A whole carbon field of the wrong type is an error row, not a crash.
     const broken = fixture().map((i) => (i.id === 'r2' ? { ...i, carbon: 'nonsense' as unknown as CarbonAssignment } : i));
-    expect(build(broken, schedule()).gaps.find((g) => g.id === 'r2')!.reason).toBe('The carbon value of this row cannot be calculated. Check unit, conversion and factor.');
+    expect(build(broken, schedule()).gaps.find((g) => g.id === 'r2')!.reason).toBe('carbon data cannot be read');
   });
 
   it('monetary invariance: deep-frozen inputs, every total and unit price unchanged', () => {
@@ -435,5 +438,143 @@ describe('figures without a number, in the model and the print HTML', () => {
     expect(table('Summary').querySelectorAll('td')[1].className).toBe('');
     const variantA = [...table('Variants').querySelectorAll('tbody tr')].find((tr) => tr.textContent!.startsWith('Option A'))!;
     expect(nb(variantA.children[2].textContent!)).toBe('partial 5');
+  });
+});
+
+describe('integration round: texts, rows outside chapters, odd variant trees, overflow', () => {
+  it('one reason per error code and per missing reason', () => {
+    const extra = (p: Partial<CostItem> & { id: string }) => mkItem({ parentId: 'p2', depth: 2, resourceType: 'materiaal', unit: 'kg', quantity: 1, ...p });
+    const items = recalculateItems([
+      ...fixture(),
+      extra({ id: 'xs', code: 'S', unit: 'm²', carbon: assignment(1, 'kg', { conversion: { fromUnit: 'm³', factor: 2 } }) }),
+      extra({ id: 'xq', code: 'Q', quantity: '3' as never, carbon: assignment(1, 'kg') }),
+      extra({ id: 'xn', code: 'N', quantity: 1e308, carbon: assignment(1e10, 'kg') }),
+      extra({ id: 'xg', code: 'G', carbon: { ...assignment(1, 'kg'), factors: { A4: 1 } } }),
+      extra({ id: 'xi', code: 'I', carbon: 'nonsense' as never }),
+    ]);
+    const reasons = Object.fromEntries(build(items, schedule()).gaps.map((g) => [g.id, g.reason]));
+    expect(reasons).toEqual({
+      r3: 'no factor',
+      r4: 'unit cannot be converted',
+      xs: 'the conversion was entered for another unit',
+      xq: "the row's quantity or price is not a number",
+      xn: 'the result is too large to show',
+      xg: 'no factor for the stage',
+      xi: 'carbon data cannot be read',
+      p3: 'cost but no resource rows',
+    });
+  });
+
+  it('column headers come from the report.col keys', () => {
+    const l = build(fixture(), schedule()).labels.col;
+    expect([l.kg, l.dataType, l.coverage, l.perArea, l.assumption, l.estimate])
+      .toEqual(['kg\u00a0CO₂e', 'Data type', 'Coverage', 'kg\u00a0CO₂e/m²', 'Assumption', 'Estimate excl. VAT']);
+    const html = buildCarbonReportHtml(build(fixture(), schedule({ branchesEnabled: true, branches: [{ id: 'main', name: 'main', parentId: null }] })));
+    expect(html).toContain('<th scope="col" class="num">Estimate excl. VAT</th>');
+    expect(html).toContain('<th scope="col">Assumption</th>');
+  });
+
+  function withRootRows(extra: Array<Partial<CostItem> & { id: string }>): CostItem[] {
+    let order = 100;
+    return recalculateItems([...fixture(), ...extra.map((p) => mkItem({ sortOrder: order++, resourceType: 'materiaal', unit: 'kg', ...p }))]);
+  }
+
+  it('"Rows outside chapters": one last row so the chapter rows add up to the summary (carbon and direct cost)', () => {
+    const items = withRootRows([
+      { id: 'x1', code: 'X1', description: 'Loose steel', quantity: 3, normUnitPrice: 10, carbon: assignment(2, 'kg', { source: 'S' }) },
+      { id: 'x2', code: 'X2', description: 'Loose sealant', quantity: 2, normUnitPrice: 5 },
+      { id: 'xt', rowType: 'tekstregel', description: 'A note' },
+    ]);
+    const m = build(items, schedule());
+    expect(m.chapters.map((c) => c.id)).toEqual(['h1', 'h2', OUTSIDE_CHAPTERS_ID]);
+    const out = m.chapters[2];
+    const cost = (id: string) => items.find((i) => i.id === id)!.total;
+    expect({ ...out, coverage: nb(out.coverage) }).toEqual({
+      id: OUTSIDE_CHAPTERS_ID, code: '', name: 'Rows outside chapters',
+      cost: formatMoneyKeepZero(cost('x1') + cost('x2'), 'EUR'),
+      carbon: { tag: 'partial', value: '6' }, coverage: '1 of 2 rows',
+    });
+    expect(cost('x1')).toBe(30);
+    // Carbon: 5,032 + 20 + 6 = the partial total 5,058.
+    expect(m.summary.total).toMatchObject({ tag: 'partial', value: '5,058' });
+    // Direct cost: the chapter rows sum to the root rows' cost (getKostprijs).
+    expect(cost('h1') + cost('h2') + cost('x1') + cost('x2')).toBe(getKostprijs(items));
+    expect(nb(m.summary.coverageLine)).toBe('5 of 9 rows have a factor · 3 missing · 1 with an error');
+    const doc = new DOMParser().parseFromString(buildCarbonReportHtml(m), 'text/html');
+    const last = [...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === 'By chapter')!.querySelector('tbody tr:last-child')!;
+    expect(nb(last.textContent!)).toContain('Rows outside chapters');
+    expect(last.children[3].innerHTML).toBe('<span class="tag">partial</span> 6');
+  });
+
+  it('"Rows outside chapters" follows the tagging rules and is absent without root resource rows', () => {
+    expect(build(fixture(), schedule()).chapters.map((c) => c.id)).toEqual(['h1', 'h2']);
+    expect(build(withRootRows([{ id: 'xt', rowType: 'tekstregel', description: 'Only text' }]), schedule()).chapters.map((c) => c.id)).toEqual(['h1', 'h2']);
+    const complete = build(withRootRows([{ id: 'x1', quantity: 3, carbon: assignment(2, 'kg', { source: 'S' }) }]), schedule()).chapters[2];
+    expect(complete.carbon).toEqual({ tag: null, value: '6' });
+    const missing = build(withRootRows([{ id: 'x2', quantity: 2 }]), schedule()).chapters[2];
+    expect(missing.carbon).toEqual({ tag: 'missing', value: '' });
+    const error = build(withRootRows([{ id: 'x3', unit: 'm²', quantity: 2, carbon: assignment(2, 'kg') }]), schedule()).chapters[2];
+    expect(error.carbon).toEqual({ tag: 'error', value: '' });
+    const labour = build(withRootRows([{ id: 'x4', quantity: 2, laborPrice: 10, resourceType: 'arbeid', unit: 'uur' }]), schedule()).chapters[2];
+    expect(labour.carbon).toEqual({ tag: null, value: '' });
+    expect(nb(labour.coverage)).toBe('0 of 0 rows');
+  });
+
+  it('variant paths through every resolvable ancestor; only "main" is left out', () => {
+    const branches = [
+      { id: 'main', name: 'main', parentId: null },
+      { id: 'a', name: 'Option A', parentId: 'main' },
+      { id: 'r2', name: 'Second root', parentId: null },
+      { id: 'c2', name: 'Child', parentId: 'r2' },
+      { id: 's3', name: 'Orphan set', parentId: 'gone' },
+      { id: 'c3', name: 'Opt', parentId: 's3' },
+      { id: 'g3', name: 'Deep', parentId: 'c3' },
+    ];
+    expect(variantPathName('main', branches)).toBe('main');
+    expect(variantPathName('a', branches)).toBe('Option A');
+    expect(variantPathName('r2', branches)).toBe('Second root');
+    expect(variantPathName('c2', branches)).toBe('Second root / Child');
+    expect(variantPathName('s3', branches)).toBe('Orphan set');
+    expect(variantPathName('c3', branches)).toBe('Orphan set / Opt');
+    expect(variantPathName('g3', branches)).toBe('Orphan set / Opt / Deep');
+    expect(variantPathName('unknown', branches)).toBe('unknown');
+    expect(variantPathName('l1', [{ id: 'l1', name: 'L1', parentId: 'l2' }, { id: 'l2', name: 'L2', parentId: 'l1' }])).toBe('L2 / L1');
+  });
+
+  it('copy guard: NUL, VT and FF inside a cell become spaces, and do not hide a formula start', () => {
+    const [NUL, VT, FF] = [0, 11, 12].map((c) => String.fromCharCode(c));
+    expect(tsvCell(`a${NUL}b${VT}c${FF}d`)).toBe('a b c d');
+    expect(tsvCell(`${NUL}=1`)).toBe("' =1");
+    expect(tsvCell(`${VT}${FF}+1`)).toBe("' +1");
+    const items = fixture().map((i) => (i.id === 'r2' ? { ...i, description: `x${NUL}y${VT}z${FF}w` } : i));
+    for (const line of factorsTableTsv(build(items, schedule())).split('\n')) {
+      expect(line.split('\t')).toHaveLength(11);
+      expect(line).not.toMatch(/[\u0000\u000b\u000c]/);
+    }
+  });
+
+  it('an aggregate whose sum overflows shows the error tag and no number, in the model and the print', () => {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, ...p });
+    const items = recalculateItems([
+      row({ id: 'h', code: 'H', rowType: 'chapter', description: 'Huge' }),
+      row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'Post', quantity: 1 }),
+      row({ id: 'a', parentId: 'p', depth: 2, unit: 'kg', quantity: 1e308, resourceType: 'materiaal', carbon: assignment(1, 'kg', { source: 'S' }) }),
+      row({ id: 'b', parentId: 'p', depth: 2, unit: 'kg', quantity: 1e308, resourceType: 'materiaal', carbon: assignment(1, 'kg', { source: 'S' }) }),
+    ]);
+    const result = calculateCarbon(items, schedule());
+    expect(result.total.status).toBe('complete');
+    expect(result.total.kgCO2e).toBe(Infinity);
+    const m = build(items, schedule());
+    expect(m.chapters[0].carbon).toEqual({ tag: 'error', value: '' });
+    expect(m.summary.total).toMatchObject({ tag: 'error', value: '' });
+    expect(m.summary.perArea!.figure).toEqual({ tag: 'error', value: '' });
+    const doc = new DOMParser().parseFromString(buildCarbonReportHtml(m), 'text/html');
+    const tables = [...doc.querySelectorAll('table')];
+    const summary = tables.find((t) => t.querySelector('caption')?.textContent === 'Summary')!;
+    expect(summary.querySelector('td')!.innerHTML).toBe('<span class="tag">error</span>');
+    const chapterKg = tables.find((t) => t.querySelector('caption')?.textContent === 'By chapter')!.querySelector('tbody tr')!.children[3];
+    expect(chapterKg.innerHTML).toBe('<span class="tag">error</span>');
+    expect(doc.body.textContent).not.toMatch(/∞|Infinity|NaN/);
   });
 });

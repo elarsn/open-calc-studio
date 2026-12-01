@@ -33,7 +33,7 @@ export const CarbonVariantTable: React.FC<Props> = ({ rows, labels }) => {
       <thead>
         <tr>
           <th scope="col">{labels.col.variant}</th>
-          <th scope="col" className="num">{labels.cost}</th>
+          <th scope="col" className="num">{labels.col.estimate}</th>
           <th scope="col" className="num">{labels.col.kg}</th>
           <th scope="col">{labels.col.coverage}</th>
           <th scope="col" className="num">{labels.col.perArea}</th>

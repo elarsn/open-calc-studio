@@ -19,10 +19,15 @@ export type CarbonPickResult =
 const own = (o: Record<string, unknown>, key: string): unknown =>
   (Object.prototype.hasOwnProperty.call(o, key) ? o[key] : undefined);
 
-/** True when the article's carbon block is a valid assignment. Articles outside a validated library may carry anything. */
-function hasValidCarbon(block: unknown): boolean {
-  if (block === undefined) return false;
-  try { parseCarbonAssignment(block); return true; } catch { return false; }
+/**
+ * The article's carbon block parsed into a clean assignment (normalised units,
+ * trimmed source, absent optionals omitted, unknown keys dropped), or
+ * undefined when there is none or it is not valid. Articles outside a
+ * validated library may carry anything.
+ */
+function parsedCarbon(block: unknown): CarbonAssignment | undefined {
+  if (block === undefined) return undefined;
+  try { return parseCarbonAssignment(block); } catch { return undefined; }
 }
 
 /**
@@ -30,7 +35,8 @@ function hasValidCarbon(block: unknown): boolean {
  * row's present `carbon` and is not trusted (it may come from a file); nor is
  * `article.carbon` (loose articles are not validated).
  * - A locked assignment (own `locked === true`) is never replaced or removed.
- * - An article with a valid carbon block gives the row its own snapshot of it.
+ * - An article with a valid carbon block gives the row its own snapshot of
+ *   the parsed (normalised) block.
  * - An article without one (absent or invalid) removes an assignment that came
  *   from a library (it described the previous article) and keeps one entered
  *   by hand.
@@ -42,8 +48,11 @@ export function carbonAfterLibraryPick(current: unknown, article: ResourceLibrar
   try {
     const record = isPlainRecord(current) ? current : undefined;
     if (record && own(record, 'locked') === true) return { action: 'keep' };
-    if (hasValidCarbon(article.carbon)) {
-      const carbon = carbonFromLibraryItem(article, appliedAt);
+    // The snapshot is built from the PARSED block, never the raw one, so the row
+    // (and the saved file) gets the normalised object and no unknown keys.
+    const parsed = parsedCarbon(article.carbon);
+    if (parsed) {
+      const carbon = carbonFromLibraryItem({ ...article, carbon: parsed }, appliedAt);
       if (carbon) return { action: 'set', carbon };
     }
     const libraryItemId = record ? own(record, 'libraryItemId') : undefined;

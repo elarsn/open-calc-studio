@@ -51,7 +51,8 @@
     "coverage": "{{covered}} van {{applicable}} regels hebben een factor",
     "rowsToFix": "Aan te vullen regels ({{count}})",
     "labour": "Arbeid en materieel vallen buiten A1–A3 en tellen niet mee.",
-    "barePost": "Deze post heeft kosten maar geen middelenregels. Voeg een middelenregel toe om een CO₂e-factor op te geven."
+    "barePost": "Deze post heeft kosten maar geen middelenregels. Voeg een middelenregel toe om een CO₂e-factor op te geven.",
+    "undoLabel": "CO₂-gegevens wijzigen"
   },
   "dataType": {
     "generic": "Generiek",
@@ -74,7 +75,11 @@
     "previousConversion": "Eerder: 1\u00a0{{fromUnit}} = {{factor}}\u00a0{{declaredUnit}}",
     "invalidConversion": "De omrekening moet een getal groter dan 0 zijn.",
     "invalidFactor": "Voer de factor in als getal.",
-    "generic": "De CO₂-waarde van deze regel kan niet worden berekend. Controleer eenheid, omrekening en factor."
+    "generic": "De CO₂-waarde van deze regel kan niet worden berekend. Controleer eenheid, omrekening en factor.",
+    "ambiguousNumber": "Dit getal kan op twee manieren worden gelezen. Schrijf het zonder scheidingsteken voor duizendtallen en met {{decimal}} als decimaalteken.",
+    "invalidLink": "Voer een webadres in dat begint met http:// of https://.",
+    "invalidDate": "Voer de datum in als JJJJ-MM-DD.",
+    "chooseUnit": "Kies de eenheid waarvoor de factor geldt. De eenheid van de regel kan niet worden gebruikt."
   },
   "summary": {
     "label": "CO₂ · A1–A3",
@@ -103,6 +108,8 @@
     "enableHelp": "Voegt CO₂e-kolommen, CO₂-gegevens op middelenregels en een CO₂-totaal toe. De kosten veranderen niet.",
     "area": "Oppervlakte voor kg\u00a0CO₂e/m²",
     "areaNone": "Geen (niet per m² tonen)",
+    "areaAuto": "Automatisch ({{name}})",
+    "areaAutoNone": "Automatisch (geen BVO gevonden)",
     "areaOption": "{{name}} – {{value}}\u00a0m²",
     "areaEmpty": "Er is geen kengetal in m² met een waarde. Voeg er een toe bij Projectkengetallen, bijvoorbeeld BVO."
   },
@@ -119,12 +126,15 @@
     "perArea": "Per m² ({{area}}, {{value}}\u00a0m²)",
     "cost": "Begroting excl. btw",
     "chapters": "Per hoofdstuk",
+    "outsideChapters": "Regels buiten hoofdstukken",
     "variants": "Varianten",
     "factors": "Factoren en bronnen",
     "assumptions": "Aannames",
     "gaps": "Ontbrekend en fouten",
     "notCounted": "Niet meegeteld",
     "notCountedLine": "{{count}} regels arbeid en materieel (buiten A1–A3), staartkosten, btw en afronding.",
+    "mixedIndicators": "De factoren gebruiken verschillende indicatoren ({{list}}). De som mengt ze en moet met voorzichtigheid worden gelezen.",
+    "indicatorUnrecognised": "onbekende indicator",
     "col": {
       "nr": "Nr",
       "description": "Omschrijving",
@@ -133,19 +143,30 @@
       "factor": "Factor",
       "per": "per",
       "conversion": "Omrekening",
+      "kg": "kg\u00a0CO₂e",
+      "dataType": "Gegevenstype",
       "source": "Bron, versie, datum",
       "note": "Notitie",
       "reason": "Reden",
       "code": "Code",
       "chapter": "Hoofdstuk",
       "cost": "Kosten",
-      "variant": "Variant"
+      "variant": "Variant",
+      "coverage": "Dekking",
+      "perM2": "kg\u00a0CO₂e/m²",
+      "assumption": "Aanname",
+      "estimate": "Begroting excl. btw"
     },
     "sourceMissing": "bron ontbreekt",
     "reason": {
       "missing": "geen factor",
       "barePost": "kosten maar geen middelenregels",
-      "unit": "eenheid kan niet worden omgerekend"
+      "unit": "eenheid kan niet worden omgerekend",
+      "invalid": "CO₂-gegevens kunnen niet worden gelezen",
+      "quantity": "hoeveelheid of prijs van de regel is geen getal",
+      "nonFinite": "het resultaat is te groot om te tonen",
+      "staleConversion": "de omrekening is voor een andere eenheid ingevoerd",
+      "stage": "geen factor voor de fase"
     },
     "assumption": {
       "own": "Eigen waarde",
@@ -154,7 +175,9 @@
     },
     "copy": "Tabel kopiëren",
     "copied": "Gekopieerd",
-    "empty": "Nog geen regel heeft CO₂-gegevens. Selecteer een middelenregel en vul CO₂-gegevens in het eigenschappenpaneel in."
+    "empty": "Nog geen regel heeft CO₂-gegevens. Selecteer een middelenregel en vul CO₂-gegevens in het eigenschappenpaneel in.",
+    "loading": "Rapporttaal wordt geladen…",
+    "truncated": "De eerste {{shown}} van {{total}} regels worden getoond. Afdrukken en Tabel kopiëren bevatten alle regels."
   },
   "scope": {
     "short": "CO₂-raming voor de vroege ontwerpfase, alleen A1–A3. Geen gecertificeerde LCA en geen MPG-berekening."

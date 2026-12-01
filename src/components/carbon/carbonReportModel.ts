@@ -17,7 +17,9 @@ import { CARBON_DATA_TYPES, type CarbonStage } from '@/types/carbonModel';
 import {
   calculateCarbonForBranch,
   type CarbonAggregate,
+  type CarbonErrorCode,
   type CarbonItemResult,
+  type CarbonLeafMissingReason,
   type CarbonLeafResult,
   type CarbonResult,
 } from '@/services/carbon/carbonCalculation';
@@ -56,6 +58,9 @@ export interface CarbonReportFigure {
   tag: CarbonReportTagKind | null;
   value: string;
 }
+
+/** Id of the "Rows outside chapters" row in `chapters` (not a row id). */
+export const OUTSIDE_CHAPTERS_ID = '__outside-chapters__';
 
 export interface CarbonReportChapterRow {
   id: string;
@@ -147,7 +152,7 @@ export interface CarbonReportLabels {
     nr: string; description: string; quantity: string; unit: string; factor: string; per: string;
     conversion: string; kg: string; dataType: string; source: string; note: string; reason: string;
     code: string; chapter: string; cost: string; variant: string; coverage: string; perArea: string;
-    assumption: string;
+    assumption: string; estimate: string;
   };
 }
 
@@ -192,11 +197,14 @@ function factorSum(trace: CarbonLeafResult['trace'], stages: readonly CarbonStag
   return sum;
 }
 
+/** A sum that is not a finite number (overflow): an error, never an empty "complete" cell. */
+const NON_FINITE: CarbonReportFigure = Object.freeze({ tag: 'error', value: '' }) as CarbonReportFigure;
+
 /** A container or estimate value as a figure. Partial always carries its tag. */
 export function aggregateFigure(a: CarbonAggregate, format: (kg: number) => string = formatCarbonKg): CarbonReportFigure {
   switch (a.status) {
-    case 'complete': return { tag: null, value: format(a.kgCO2e) };
-    case 'partial': return { tag: 'partial', value: format(a.partialKgCO2e) };
+    case 'complete': return Number.isFinite(a.kgCO2e) ? { tag: null, value: format(a.kgCO2e) } : { ...NON_FINITE };
+    case 'partial': return Number.isFinite(a.partialKgCO2e) ? { tag: 'partial', value: format(a.partialKgCO2e) } : { ...NON_FINITE };
     case 'missing': {
       const allErrors = a.coverage.errors > 0 && a.coverage.missing === 0;
       return { tag: allErrors ? 'error' : 'missing', value: '' };
@@ -208,9 +216,9 @@ export function aggregateFigure(a: CarbonAggregate, format: (kg: number) => stri
 function perAreaFigure(result: CarbonResult): CarbonReportFigure {
   const p = result.perArea;
   if (!p) return { tag: null, value: '' };
-  return p.status === 'complete'
-    ? { tag: null, value: formatCarbonPerArea(p.kgCO2ePerM2) }
-    : { tag: 'partial', value: formatCarbonPerArea(p.partialKgCO2ePerM2) };
+  const value = p.status === 'complete' ? p.kgCO2ePerM2 : p.partialKgCO2ePerM2;
+  if (!Number.isFinite(value)) return { ...NON_FINITE };
+  return { tag: p.status === 'complete' ? null : 'partial', value: formatCarbonPerArea(value) };
 }
 
 /** The estimate total excluding VAT, as the workspace header shows it ("Estimate · excl. VAT"). */
@@ -232,35 +240,39 @@ export interface CarbonVariantData {
   carbon: CarbonResult;
 }
 
+/** Id of the app's root branch (costScheduleSlice creates it); left out of a child's path. */
+const MAIN_BRANCH_ID = 'main';
+
+/**
+ * A variant's name as the path of branch names through every ancestor that
+ * can be resolved ("Option set 1 / Option A"). Only the app's root branch
+ * (`main`) is left out of a child's path; a second root or a set whose own
+ * parent is missing keeps its name. `main` on its own keeps its name. Names
+ * that are not strings fall back to the id. Cycles are cut.
+ */
+export function variantPathName(branchId: string, branches: ReadonlyArray<{ id: unknown; name?: unknown; parentId?: unknown }>): string {
+  const byId = new Map<string, { id: unknown; name?: unknown; parentId?: unknown }>();
+  for (const b of branches) if (b && typeof b.id === 'string' && !byId.has(b.id)) byId.set(b.id, b);
+  const label = (id: string) => str(byId.get(id)?.name).trim() || id;
+  if (!byId.has(branchId)) return branchId;
+  const names: string[] = [];
+  const seen = new Set<string>();
+  let id: string | null = branchId;
+  while (id !== null && byId.has(id) && !seen.has(id)) {
+    seen.add(id);
+    if (id !== MAIN_BRANCH_ID || id === branchId) names.unshift(label(id));
+    const parent: unknown = byId.get(id)!.parentId;
+    id = typeof parent === 'string' ? parent : null;
+  }
+  return names.join(' / ');
+}
+
 /**
  * One entry per variant, or null when variants are off. Cost and carbon are
  * both filtered by `variantItems` with the same `activeBranchId`, so they
  * cover the same rows. The active variant is calculated last, so the shared
  * cost cache of `variantCalculatedItems` ends on the grid's own selection.
  */
-/**
- * A variant's name as the path of branch names from below the root
- * ("Option set 1 / Option A"); the root keeps its own name. Names that are
- * not strings fall back to the id. Cycles are cut.
- */
-export function variantPathName(branchId: string, branches: ReadonlyArray<{ id: unknown; name?: unknown; parentId?: unknown }>): string {
-  const byId = new Map<string, { id: unknown; name?: unknown; parentId?: unknown }>();
-  for (const b of branches) if (b && typeof b.id === 'string' && !byId.has(b.id)) byId.set(b.id, b);
-  const label = (id: string) => str(byId.get(id)?.name).trim() || id;
-  const names: string[] = [];
-  const seen = new Set<string>();
-  let id: string | null = branchId;
-  while (id !== null && byId.has(id) && !seen.has(id)) {
-    seen.add(id);
-    const parent: unknown = byId.get(id)!.parentId;
-    const parentId = typeof parent === 'string' && byId.has(parent) ? parent : null;
-    // The root (no known parent) is left out of a child's path.
-    if (parentId !== null || names.length === 0) names.unshift(label(id));
-    id = parentId;
-  }
-  return names.length > 0 ? names.join(' / ') : branchId;
-}
-
 export function computeCarbonVariants(items: readonly CostItem[], schedule: CostSchedule): CarbonVariantData[] | null {
   if (!schedule.branchesEnabled) return null;
   const all = Array.isArray(schedule.branches) ? schedule.branches.filter((b) => b && typeof b.id === 'string') : [];
@@ -317,8 +329,8 @@ function labels(t: CarbonReportT): CarbonReportLabels {
       factor: t('report.col.factor'),
       per: t('report.col.per'),
       conversion: t('report.col.conversion'),
-      kg: t('columns.total'),
-      dataType: t('card.dataType'),
+      kg: t('report.col.kg'),
+      dataType: t('report.col.dataType'),
       source: t('report.col.source'),
       note: t('report.col.note'),
       reason: t('report.col.reason'),
@@ -326,24 +338,39 @@ function labels(t: CarbonReportT): CarbonReportLabels {
       chapter: t('report.col.chapter'),
       cost: t('report.col.cost'),
       variant: t('report.col.variant'),
-      coverage: t('report.coverage'),
-      perArea: t('unit.perM2'),
-      assumption: t('report.assumptions'),
+      coverage: t('report.col.coverage'),
+      perArea: t('report.col.perM2'),
+      assumption: t('report.col.assumption'),
+      estimate: t('report.col.estimate'),
     },
   };
 }
 
 function indicatorLabel(label: string, t: CarbonReportT): string {
   if (label === 'unspecified') return t('card.indicatorUnset');
-  if (label === 'unrecognised') return '?';
+  if (label === 'unrecognised') return t('report.indicatorUnrecognised');
   return label;
 }
 
+/** Key of the reason text per error code. */
+const ERROR_REASON: Record<CarbonErrorCode, string> = {
+  'unit-mismatch': 'report.reason.unit',
+  'stale-conversion': 'report.reason.staleConversion',
+  'invalid-assignment': 'report.reason.invalid',
+  'invalid-quantity': 'report.reason.quantity',
+  'non-finite-result': 'report.reason.nonFinite',
+};
+
+/** Key of the reason text per missing reason. */
+const MISSING_REASON: Record<CarbonLeafMissingReason, string> = {
+  'no-factor': 'report.reason.missing',
+  'stage-missing': 'report.reason.stage',
+};
+
 function gapReason(r: CarbonItemResult, t: CarbonReportT): string {
   if (r.kind === 'container') return r.barePost ? t('report.reason.barePost') : t('report.reason.missing');
-  if (r.kind === 'leaf' && r.status === 'error') {
-    return r.error === 'unit-mismatch' || r.error === 'stale-conversion' ? t('report.reason.unit') : t('error.generic');
-  }
+  if (r.kind === 'leaf' && r.status === 'error') return t(ERROR_REASON[r.error] ?? 'report.reason.invalid');
+  if (r.kind === 'leaf' && r.status === 'missing') return t(MISSING_REASON[r.reason] ?? 'report.reason.missing');
   return t('report.reason.missing');
 }
 
@@ -396,9 +423,22 @@ export function buildCarbonReportModel(
   const costById = new Map<string, number>();
   for (const item of calculated) if (!costById.has(item.id)) costById.set(item.id, item.total);
   const chapters: CarbonReportChapterRow[] = [];
+  // Root rows that are not containers (resource or text rows outside any chapter) are summed into one last row.
+  const outside = { any: false, cost: 0, kg: 0, coverage: { applicable: 0, covered: 0, missing: 0, errors: 0 } };
   for (const row of result.rows) {
     if (row.depth !== 0) continue;
     const r = result.items.get(row.id);
+    if (r && r.kind === 'leaf') {
+      if (r.rowType === 'regel') outside.any = true;
+      const cost = costById.get(row.id);
+      if (typeof cost === 'number' && Number.isFinite(cost)) outside.cost += cost;
+      outside.coverage.applicable += r.coverage.applicable;
+      outside.coverage.covered += r.coverage.covered;
+      outside.coverage.missing += r.coverage.missing;
+      outside.coverage.errors += r.coverage.errors;
+      if (r.status === 'covered') outside.kg += r.kgCO2e;
+      continue;
+    }
     if (!r || r.kind !== 'container') continue;
     const cost = costById.get(row.id);
     chapters.push({
@@ -408,6 +448,24 @@ export function buildCarbonReportModel(
       cost: f.money(typeof cost === 'number' && Number.isFinite(cost) ? cost : 0),
       carbon: aggregateFigure(r),
       coverage: t('summary.coverage', { covered: r.coverage.covered, applicable: r.coverage.applicable }),
+    });
+  }
+  if (outside.any) {
+    const oc = outside.coverage;
+    const agg: CarbonAggregate = oc.applicable === 0
+      ? { status: 'not-applicable', kgCO2e: null, perStage: null, partialKgCO2e: null, partialPerStage: null, coverage: oc }
+      : oc.covered === 0
+        ? { status: 'missing', kgCO2e: null, perStage: null, partialKgCO2e: null, partialPerStage: null, coverage: oc }
+        : oc.covered === oc.applicable
+          ? { status: 'complete', kgCO2e: outside.kg, perStage: {}, partialKgCO2e: null, partialPerStage: null, coverage: oc }
+          : { status: 'partial', kgCO2e: null, perStage: null, partialKgCO2e: outside.kg, partialPerStage: {}, coverage: oc };
+    chapters.push({
+      id: OUTSIDE_CHAPTERS_ID,
+      code: '',
+      name: t('report.outsideChapters'),
+      cost: f.money(outside.cost),
+      carbon: aggregateFigure(agg),
+      coverage: t('summary.coverage', { covered: oc.covered, applicable: oc.applicable }),
     });
   }
 
@@ -472,7 +530,7 @@ export function buildCarbonReportModel(
   }
 
   const mixedIndicatorNotice = result.mixedIndicators
-    ? `${t('card.indicator')}: ${result.indicators.map((l) => indicatorLabel(l, t)).join(', ')}`
+    ? t('report.mixedIndicators', { list: result.indicators.map((l) => indicatorLabel(l, t)).join(', ') })
     : null;
 
   return {
@@ -512,7 +570,7 @@ const FORMULA_CHARS = /^[=+\-@\uff1d\uff0b\uff0d\uff20]/;
  * A spreadsheet cell for tab-separated text. A cell is neutralised with a
  * leading apostrophe when its first character is a quote, or when its first
  * character after any leading whitespace, control characters and quotes is
- * =, +, -, @ (or their full-width forms). Tabs and line breaks inside become
+ * =, +, -, @ (or their full-width forms). Tabs, line breaks, NUL, VT and FF inside become
  * spaces, so every line keeps its cell count. `numeric` cells (formatter
  * output from a number) are not guarded, so a negative number stays a number.
  */
@@ -522,7 +580,7 @@ export function tsvCell(value: string, numeric = false): string {
     const rest = out.replace(LEADING_SKIPPED, '');
     if (out.startsWith('"') || FORMULA_CHARS.test(rest)) out = `'${out}`;
   }
-  return out.replace(/[\t\r\n\u2028\u2029]+/g, ' ');
+  return out.replace(/[\t\r\n\u0000\u000b\u000c\u2028\u2029]+/g, ' ');
 }
 
 /** The factors-and-sources table as tab-separated text, with a header row. */

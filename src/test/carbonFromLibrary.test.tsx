@@ -117,9 +117,49 @@ describe('carbonAfterLibraryPick', () => {
       expect(carbonAfterLibraryPick(hand, article, AT), name).toEqual({ action: 'keep' });
       expect(JSON.stringify(hand), name).toBe(snapshot);
       expect(carbonAfterLibraryPick(undefined, article, AT), name).toEqual({ action: 'keep' });
-      // Library-sourced and unlocked: removed, as for an article without carbon. A block
-      // that is valid but cannot be copied (a function inside) throws in the copy: kept.
-      expect(carbonAfterLibraryPick(libraryCarbon(), article, AT), name).toEqual({ action: name === 'function inside' ? 'keep' : 'remove' });
+      // Library-sourced and unlocked: removed, as for an article without carbon.
+      expect(carbonAfterLibraryPick(libraryCarbon(), article, AT), name).toEqual({ action: 'remove' });
+    }
+  });
+
+  it('the row gets the parsed, normalised block exactly: units normalised, source trimmed, null optionals and unknown keys gone', () => {
+    const loose = {
+      factors: { 'A1-A3': 250 }, declaredUnit: ' M3 ', conversion: null, dataType: 'specific',
+      source: '  Example EPD  ', sourceVersion: '2', sourceDate: null,
+      sourceItemId: null, sourceUrl: null, note: 'n', indicator: null, locked: null,
+      libraryItemId: 'stale', appliedAt: '2020-01-01T00:00:00.000Z', vendorField: { x: 1 },
+    };
+    const article = { ...withoutCarbonBase, id: 'art-l', catalogueId: 'lib', catalogueVersion: 'v1', carbon: loose } as unknown as ResourceLibraryItem;
+    const r = carbonAfterLibraryPick(undefined, article, AT);
+    expect(r).toEqual({
+      action: 'set',
+      carbon: {
+        factors: { 'A1-A3': 250 }, declaredUnit: 'm³', conversion: null, dataType: 'specific',
+        source: 'Example EPD', sourceVersion: '2', sourceDate: null, note: 'n',
+        catalogueId: 'lib', libraryItemId: 'art-l', catalogueVersion: 'v1', appliedAt: AT, locked: false,
+      },
+    });
+    if (r.action !== 'set') return;
+    expect(Object.keys(r.carbon)).not.toContain('vendorField');
+    expect(JSON.stringify(r.carbon)).not.toContain('null,"sourceItemId"');
+  });
+
+  it('a conversion from a loose unit spelling is normalised too', () => {
+    const article = { ...withoutCarbonBase, id: 'art-k', carbon: { ...articleCarbon(), declaredUnit: 'kg', conversion: { fromUnit: 'm3', factor: 2400, note: 'd', extra: 1 } } } as unknown as ResourceLibraryItem;
+    const r = carbonAfterLibraryPick(undefined, article, AT);
+    if (r.action !== 'set') throw Error('expected set');
+    expect(r.carbon.conversion).toEqual({ fromUnit: 'm³', factor: 2400, note: 'd' });
+  });
+
+  it('a valid block with a function in an unknown key gives set with a clean snapshot (no longer keep)', () => {
+    const article = { ...withoutCarbonBase, id: 'art-f', carbon: { ...articleCarbon(), extra: () => 1 } } as unknown as ResourceLibraryItem;
+    for (const current of [undefined, libraryCarbon(), handCarbon()]) {
+      const r = carbonAfterLibraryPick(current, article, AT);
+      expect(r.action).toBe('set');
+      if (r.action !== 'set') return;
+      expect(r.carbon).toEqual({ ...articleCarbon(), libraryItemId: 'art-f', catalogueId: 'test-lib', catalogueVersion: 'v7', appliedAt: AT, locked: false });
+      expect('extra' in r.carbon).toBe(false);
+      expect(() => structuredClone(r.carbon)).not.toThrow();
     }
   });
 });
@@ -132,7 +172,6 @@ function malformedArticles(): [string, ResourceLibraryItem][] {
     ['string', 'x'], ['empty object', {}], ['true', true], ['array', [1, 2]], ['null', null],
     ['string factor', { ...articleCarbon(), factors: { 'A1-A3': '250' } }],
     ['missing declaredUnit', noUnit],
-    ['function inside', { ...articleCarbon(), extra: () => 1 }],
   ];
   return blocks.map(([name, carbon]) => [name, { ...base, carbon } as unknown as ResourceLibraryItem]);
 }
@@ -294,6 +333,23 @@ describe('picking an article in the ResourcePicker', () => {
     expect(Object.isFrozen(withCarbon.carbon)).toBe(true);
     expect(Object.isFrozen(withCarbon.carbon!.factors)).toBe(true);
     expect(Object.isFrozen(withCarbon.carbon!.conversion)).toBe(true);
+  });
+
+  it('a loose but valid article block lands on the row (and in the file) normalised, without unknown keys', async () => {
+    const loose = deepFreeze({
+      factors: { 'A1-A3': 250 }, declaredUnit: ' M3 ', dataType: 'generic', source: ' Example dataset ', sourceVersion: '1',
+      sourceDate: null, sourceUrl: null, vendorField: 'x',
+    });
+    const row = await pick({ ...withCarbon, id: 'art-z', carbon: loose } as unknown as ResourceLibraryItem);
+    expect(row.carbon).toEqual({
+      factors: { 'A1-A3': 250 }, declaredUnit: 'm³', dataType: 'generic', source: 'Example dataset', sourceVersion: '1', sourceDate: null,
+      catalogueId: 'test-lib', libraryItemId: 'art-z', catalogueVersion: 'v7', appliedAt: row.carbon!.appliedAt, locked: false,
+    });
+    expect(Object.isFrozen(row.carbon)).toBe(false);
+    const s = useAppStore.getState();
+    const json = serializeProject(s.schedule, s.items);
+    expect(json).not.toContain('vendorField');
+    expect(json).not.toContain(' M3 ');
   });
 
   it('a malformed article block never lands on the row and the price applies as usual', async () => {

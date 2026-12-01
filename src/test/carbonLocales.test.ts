@@ -43,8 +43,20 @@ const SPEC_KEYS = [
   'mobile.summary',
 ];
 
-/** Keys added after the specification (package A round 2): the total-row tag opens the report. */
-const EXTRA_KEYS = ['cell.openReport'];
+/**
+ * Keys added after the specification: package A round 2 (the total-row tag
+ * opens the report) and the integration round (card and settings texts for
+ * package B, report texts for package C).
+ */
+const EXTRA_KEYS = [
+  'cell.openReport',
+  'error.ambiguousNumber', 'error.invalidLink', 'error.invalidDate', 'error.chooseUnit',
+  'card.undoLabel', 'settings.areaAuto', 'settings.areaAutoNone',
+  'report.loading', 'report.mixedIndicators', 'report.indicatorUnrecognised',
+  'report.reason.invalid', 'report.reason.quantity', 'report.reason.nonFinite', 'report.reason.staleConversion', 'report.reason.stage',
+  'report.col.kg', 'report.col.dataType', 'report.col.coverage', 'report.col.perM2', 'report.col.assumption', 'report.col.estimate',
+  'report.outsideChapters', 'report.truncated',
+];
 
 const en = flatten(load('en'));
 const sv = flatten(load('sv'));
@@ -56,6 +68,27 @@ describe('carbon namespace', () => {
   it('en, sv and nl have exactly the same keys', () => {
     expect(Object.keys(sv).sort()).toEqual(Object.keys(en).sort());
     expect(Object.keys(nl).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('every translation keeps the placeholders of the English text', () => {
+    const placeholders = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+    for (const [lang, table] of [['sv', sv], ['nl', nl]] as const) {
+      for (const [key, value] of Object.entries(en)) expect(placeholders(table[key]), `${lang}:${key}`).toEqual(placeholders(value));
+    }
+  });
+
+  it('the integration-round texts', () => {
+    expect(en['report.col.kg']).toBe('kg CO₂e');
+    expect(sv['report.col.perM2']).toBe('kg CO₂e/m²');
+    expect(sv['report.reason.invalid']).toBe('klimatdata går inte att läsa');
+    expect(nl['report.truncated']).toBe('De eerste {{shown}} van {{total}} regels worden getoond. Afdrukken en Tabel kopiëren bevatten alle regels.');
+    expect(en['report.mixedIndicators']).toBe('The factors use different indicators ({{list}}). The sum mixes them and should be read with care.');
+    expect(sv['report.loading']).toBe('Läser in rapportspråket …');
+    expect(nl['settings.areaAutoNone']).toBe('Automatisch (geen BVO gevonden)');
+    // The truncation note names the buttons exactly as they are labelled.
+    expect(en['report.truncated']).toContain(en['report.copy']);
+    expect(sv['report.truncated']).toContain(sv['report.copy']);
+    expect(nl['report.truncated']).toContain(nl['report.copy']);
   });
 
   it('every key of the specification exists, and nothing else', () => {

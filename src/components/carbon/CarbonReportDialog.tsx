@@ -37,16 +37,38 @@ import './carbonReport.css';
 function useReportLanguage(): { lang: string; ready: boolean } {
   const reportLocale = useAppStore((s) => s.settings?.reportLocale);
   const { i18n } = useTranslation('carbon');
-  const lang = resolveReportLanguage(reportLocale);
+  const requested = resolveReportLanguage(reportLocale);
   const [loaded, setLoaded] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    const done = () => { if (alive) setLoaded(lang); };
-    void loadLocale(lang).then(done, done);
+    const done = () => { if (alive) setLoaded(requested); };
+    void loadLocale(requested).then(done, done);
     return () => { alive = false; };
-  }, [lang, i18n.language]);
-  return { lang, ready: loaded === lang };
+  }, [requested, i18n.language]);
+  const ready = loaded === requested;
+  // Once loading has finished, name the language whose texts are actually used.
+  return { lang: ready ? reportTextLanguage(requested) : requested, ready };
 }
+
+/** The i18next fallback language (config.ts `fallbackLng`). */
+const FALLBACK_LANGUAGE = 'en';
+
+/**
+ * The language the report's texts actually come from: the requested one when
+ * its `carbon` texts are there and are its own, else the fallback. A failed
+ * load leaves no bundle; most locales carry an English copy of the
+ * namespace. Either way the text is English, so the document must say "en".
+ */
+export function reportTextLanguage(requested: string): string {
+  if (requested === FALLBACK_LANGUAGE) return requested;
+  if (!i18next.hasResourceBundle(requested, 'carbon')) return FALLBACK_LANGUAGE;
+  const own = i18next.getResourceBundle(requested, 'carbon') as unknown;
+  const fallback = i18next.getResourceBundle(FALLBACK_LANGUAGE, 'carbon') as unknown;
+  return JSON.stringify(own) === JSON.stringify(fallback) ? FALLBACK_LANGUAGE : requested;
+}
+
+/** At most this many rows of "Factors and sources" and of "Missing and errors" are rendered in the dialog; print and copy have all. */
+export const CARBON_REPORT_ROW_CAP = 1000;
 
 /** Today as YYYY-MM-DD (local time), the same in every language. */
 function isoToday(): string {
@@ -60,9 +82,15 @@ const Th: React.FC<{ children: React.ReactNode; num?: boolean }> = ({ children, 
 );
 
 /** The tables. Memoised on the model, so button state (Copied, print error) does not re-render the rows. */
-const ReportBody = React.memo(function ReportBody({ model }: { model: CarbonReportModel }) {
+const ReportBody = React.memo(function ReportBody({ model, lang }: { model: CarbonReportModel; lang: string }) {
   const l = model.labels;
   let n = 3;
+  // A view concern: the model keeps every row (print and copy use them all); the dialog renders at most the cap.
+  const factors = model.factors.slice(0, CARBON_REPORT_ROW_CAP);
+  const gaps = model.gaps.slice(0, CARBON_REPORT_ROW_CAP);
+  const truncated = (shown: number, total: number) => (shown < total
+    ? <p className="carbon-report-notice" role="note" data-carbon-report="truncated">{i18next.getFixedT(lang, 'carbon')('report.truncated', { shown, total })}</p>
+    : null);
   return (
     <>
       <section className="carbon-report-scope" data-carbon-report="scope" aria-labelledby="carbon-report-scope-h">
@@ -116,6 +144,7 @@ const ReportBody = React.memo(function ReportBody({ model }: { model: CarbonRepo
 
       <section className="carbon-report-section" data-carbon-report="factors">
         <h3>{n++} {l.factors}</h3>
+        {truncated(factors.length, model.factors.length)}
         <table className="carbon-report-table">
           <caption>{l.factors}</caption>
           <thead>
@@ -126,7 +155,7 @@ const ReportBody = React.memo(function ReportBody({ model }: { model: CarbonRepo
             </tr>
           </thead>
           <tbody>
-            {model.factors.map((r) => (
+            {factors.map((r) => (
               <tr key={r.id}>
                 <td>{r.nr}</td>
                 <th scope="row">{r.description}</th>
@@ -163,11 +192,12 @@ const ReportBody = React.memo(function ReportBody({ model }: { model: CarbonRepo
 
       <section className="carbon-report-section" data-carbon-report="gaps">
         <h3>{n++} {l.gaps}</h3>
+        {truncated(gaps.length, model.gaps.length)}
         <table className="carbon-report-table">
           <caption>{l.gaps}</caption>
           <thead><tr><Th>{l.col.nr}</Th><Th>{l.col.description}</Th><Th>{l.col.reason}</Th></tr></thead>
           <tbody>
-            {model.gaps.map((g) => (
+            {gaps.map((g) => (
               <tr key={g.id}><td>{g.nr}</td><th scope="row">{g.description}</th><td>{g.reason}</td></tr>
             ))}
           </tbody>
@@ -233,7 +263,7 @@ function CarbonReportContent({ onTitle }: { onTitle: (title: string) => void }) 
 
   if (!result) return null;
   if (!model) {
-    return <p className="carbon-report-notice" role="status" data-carbon-report="loading">{tUi('releaseNotes.loading')}</p>;
+    return <p className="carbon-report-notice" role="status" data-carbon-report="loading">{tCarbon('report.loading')}</p>;
   }
 
   const copy = async () => { setCopied(await copyCarbonFactorsTable(model)); };
@@ -253,7 +283,7 @@ function CarbonReportContent({ onTitle }: { onTitle: (title: string) => void }) 
         </div>
       </div>
       {printError && <p className="carbon-report-notice" role="alert">{printError}</p>}
-      <ReportBody model={model} />
+      <ReportBody model={model} lang={lang} />
     </div>
   );
 }

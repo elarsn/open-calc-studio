@@ -64,7 +64,7 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
   let n = 3;
   if (model.variants) {
     parts.push(`<h2>${n++} ${esc(l.variants)}</h2>`);
-    parts.push(table(l.variants, [[l.col.variant, false], [l.cost, true], [l.col.kg, true], [l.col.coverage, false], [l.col.perArea, true]],
+    parts.push(table(l.variants, [[l.col.variant, false], [l.col.estimate, true], [l.col.kg, true], [l.col.coverage, false], [l.col.perArea, true]],
       model.variants.map((v) => [
         v.active ? `<strong>${esc(v.name)} ${esc(l.active)}</strong>` : esc(v.name),
         esc(v.cost), figure(v.carbon, model), esc(v.coverage), figure(v.perArea, model),

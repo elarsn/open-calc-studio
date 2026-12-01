@@ -19,11 +19,12 @@ import RapportageTab from '@/components/ribbon/RapportageTab';
 import type { CostItem } from '@/types/costModel';
 import type { CarbonAssignment } from '@/types/carbonModel';
 
-// A gate in front of loadLocale, so a test can hold a language "not yet loaded".
-const gate = vi.hoisted(() => ({ promise: Promise.resolve() as Promise<void> }));
+// A gate in front of loadLocale, so a test can hold a language "not yet loaded",
+// or (`fail`) let the load finish without any bundle, as a failed load does.
+const gate = vi.hoisted(() => ({ promise: Promise.resolve() as Promise<void>, fail: false }));
 vi.mock('@/i18n/config', async (importOriginal) => {
   const mod = await importOriginal<typeof import('@/i18n/config')>();
-  return { ...mod, loadLocale: vi.fn((lng: string) => gate.promise.then(() => mod.loadLocale(lng))) };
+  return { ...mod, loadLocale: vi.fn((lng: string) => gate.promise.then(() => (gate.fail ? undefined : mod.loadLocale(lng)))) };
 });
 vi.mock('@/services/carbon/carbonCalculation', async (importOriginal) => {
   const mod = await importOriginal<typeof import('@/services/carbon/carbonCalculation')>();
@@ -117,6 +118,7 @@ const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 50)
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   gate.promise = Promise.resolve();
+  gate.fail = false;
   await i18next.changeLanguage('en');
   useCarbonUiStore.setState({ cardFocusRequest: null, reportOpen: false });
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
@@ -140,6 +142,35 @@ async function openDialog() {
 
 // First in the file: Swedish must not have been loaded by an earlier test.
 describe('report language', () => {
+  it('a failed load of Swedish: the report falls back to English and says lang="en", in the dialog and the printout', async () => {
+    expect(i18next.hasResourceBundle('sv', 'carbon')).toBe(false);
+    gate.fail = true;
+    setStore(true, {}, fixture(), 'sv');
+    await openDialog();
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-carbon-report="scope"]')).not.toBeNull());
+    expect(i18next.hasResourceBundle('sv', 'carbon')).toBe(false);
+    const d = dialog()!;
+    expect(d.querySelector('.carbon-report')!.getAttribute('lang')).toBe('en');
+    expect(text(d.querySelector('[data-carbon-report="summary"] h3'))).toBe('1 Summary');
+    await act(async () => d.querySelector<HTMLButtonElement>('[data-carbon-action="print"]')!.click());
+    const html = printSpy.mock.calls[0][0];
+    expect(html).toContain('<html lang="en">');
+    expect(html).not.toContain('lang="sv"');
+  });
+
+  it('a locale whose carbon texts are an English copy (German) is named "en"; Dutch keeps "nl"', async () => {
+    setStore(true, {}, fixture(), 'de');
+    await openDialog();
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-carbon-report="scope"]')).not.toBeNull());
+    expect(dialog()!.querySelector('.carbon-report')!.getAttribute('lang')).toBe('en');
+    await act(async () => { useCarbonUiStore.getState().closeReport(); });
+    await act(async () => { useAppStore.setState({ settings: { ...s().settings, reportLocale: 'nl' } } as never); });
+    await act(async () => { useCarbonUiStore.getState().openReport(); });
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-carbon-report="scope"]')).not.toBeNull());
+    expect(dialog()!.querySelector('.carbon-report')!.getAttribute('lang')).toBe('nl');
+    expect(text(dialog()!.querySelector('[data-carbon-report="summary"] h3'))).toBe('1 Samenvatting');
+  });
+
   it('UI in English, report in Swedish not yet loaded: no English report is shown or printed; once loaded the report is Swedish', async () => {
     expect(i18next.hasResourceBundle('sv', 'carbon')).toBe(false);
     let release!: () => void;
@@ -148,6 +179,7 @@ describe('report language', () => {
     await openDialog();
     const d = dialog()!;
     expect(d.querySelector('[data-carbon-report="loading"]')).not.toBeNull();
+    expect(text(d.querySelector('[data-carbon-report="loading"]'))).toBe('Loading the report language…');
     for (const english of ['Summary', 'This is a carbon estimate', 'Factors and sources', 'By chapter']) expect(text(d)).not.toContain(english);
     expect(d.querySelector('[data-carbon-action="print"]')).toBeNull();
     expect(d.querySelector('[data-carbon-action="copy"]')).toBeNull();
@@ -326,5 +358,95 @@ describe('feature off', () => {
     await act(async () => root.render(<RapportageTab />));
     expect(node.querySelectorAll('.ribbon-groups .ribbon-group:first-child button')).toHaveLength(8);
     expect(calc).not.toHaveBeenCalled();
+  });
+});
+
+describe('integration round (dialog)', () => {
+  beforeEach(() => setStore(true));
+
+  it('renders at most 1 000 rows of "Factors and sources" and "Missing and errors", with a note; print and copy keep every row', async () => {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, ...p });
+    const rows: CostItem[] = [row({ id: 'h', code: 'H', rowType: 'chapter', description: 'Big' }), row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'Post', quantity: 1 })];
+    for (let i = 0; i < 1001; i++) {
+      rows.push(row({ id: `c${i}`, parentId: 'p', depth: 2, code: `C${i}`, description: `Covered ${i}`, unit: 'kg', quantity: 1, resourceType: 'materiaal', carbon: carbon(1, { source: 'S' }) }));
+      rows.push(row({ id: `m${i}`, parentId: 'p', depth: 2, code: `M${i}`, description: `Missing ${i}`, unit: 'kg', quantity: 1, resourceType: 'materiaal' }));
+    }
+    setStore(true, {}, recalculateItems(rows));
+    await openDialog();
+    const d = dialog()!;
+    expect(d.querySelectorAll('[data-carbon-report="factors"] tbody tr')).toHaveLength(1000);
+    expect(d.querySelectorAll('[data-carbon-report="gaps"] tbody tr')).toHaveLength(1000);
+    const notes = [...d.querySelectorAll('[data-carbon-report="truncated"]')].map((el) => text(el));
+    expect(notes).toEqual([
+      'Showing the first 1000 of 1001 rows. Print and Copy table include all rows.',
+      'Showing the first 1000 of 1001 rows. Print and Copy table include all rows.',
+    ]);
+    // The note sits above its table.
+    const factors = d.querySelector('[data-carbon-report="factors"]')!;
+    expect(factors.querySelector('[data-carbon-report="truncated"]')!.nextElementSibling!.tagName).toBe('TABLE');
+    await act(async () => d.querySelector<HTMLButtonElement>('[data-carbon-action="copy"]')!.click());
+    expect(writeText.mock.calls[0][0].split('\n')).toHaveLength(1002);
+    await act(async () => d.querySelector<HTMLButtonElement>('[data-carbon-action="print"]')!.click());
+    const doc = new DOMParser().parseFromString(printSpy.mock.calls[0][0], 'text/html');
+    const table = (caption: string) => [...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === caption)!;
+    expect(table('Factors and sources').querySelectorAll('tbody tr')).toHaveLength(1001);
+    expect(table('Missing and errors').querySelectorAll('tbody tr')).toHaveLength(1001);
+    expect(doc.body.textContent).not.toContain('Showing the first');
+  }, 30000);
+
+  it('no truncation note at or under the cap', async () => {
+    await openDialog();
+    expect(dialog()!.querySelector('[data-carbon-report="truncated"]')).toBeNull();
+  });
+
+  it('every schedule field the report reads refreshes it once; an unread field does not', async () => {
+    await openDialog();
+    const changes: Array<[string, unknown]> = [
+      ['projectName', 'Other project'],
+      ['name', 'Other name'],
+      ['projectNumber', 'EX-2'],
+      ['currency', 'SEK'],
+      ['branches', [{ id: 'main', name: 'main', parentId: null }, { id: 'A', name: 'Option A', parentId: 'main' }]],
+      ['branchesEnabled', true],
+      ['activeBranchId', 'A'],
+      ['priceRounding', { line: 0.01, unitPrice: 0.01, total: 0.01 }],
+      ['carbon', { enabled: true, areaPropertyId: 'bvo' }],
+      ['projectProperties', [{ id: 'bvo', name: 'BVO', value: 50, unit: 'm²' }]],
+    ];
+    for (const [field, value] of changes) {
+      const before = buildSpy.mock.calls.length;
+      await act(async () => { useAppStore.setState({ schedule: { ...s().schedule, [field]: value } } as never); });
+      expect([field, buildSpy.mock.calls.length - before]).toEqual([field, 1]);
+      // The schedule handed to the model carries the new value.
+      expect([field, (buildSpy.mock.calls[buildSpy.mock.calls.length - 1][1] as unknown as Record<string, unknown>)[field]]).toEqual([field, value]);
+    }
+    // Visible effect of a few of them.
+    const d = dialog()!;
+    expect(text(d.querySelector('.carbon-report-meta'))).toMatch(/^Other project · EX-2 · variant Option A · \d{4}-\d{2}-\d{2}$/);
+    expect(text(d.querySelector('.carbon-report-table--summary'))).toContain('Per m² (BVO, 50 m²)');
+    expect(text(d.querySelector('.carbon-report-table--summary'))).toContain('SEK');
+    const before = buildSpy.mock.calls.length;
+    await act(async () => { useAppStore.setState({ schedule: { ...s().schedule, reportHeaderHeightMm: 14, description: 'unread' } } as never); });
+    expect(buildSpy.mock.calls.length).toBe(before);
+  });
+
+  it('an overflowing sum shows the error tag and no number in the dialog', async () => {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, ...p });
+    setStore(true, {}, recalculateItems([
+      row({ id: 'h', code: 'H', rowType: 'chapter', description: 'Huge' }),
+      row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'Post', quantity: 1 }),
+      row({ id: 'a', parentId: 'p', depth: 2, unit: 'kg', quantity: 1e308, resourceType: 'materiaal', carbon: carbon(1, { source: 'S' }) }),
+      row({ id: 'b', parentId: 'p', depth: 2, unit: 'kg', quantity: 1e308, resourceType: 'materiaal', carbon: carbon(1, { source: 'S' }) }),
+    ]));
+    await openDialog();
+    const d = dialog()!;
+    const total = d.querySelector('.carbon-report-table--summary td')!;
+    expect(total.querySelector('[data-carbon-tag]')!.getAttribute('data-carbon-tag')).toBe('error');
+    expect(text(total)).toBe('error');
+    const chapterKg = d.querySelector('[data-carbon-report="chapters"] tbody tr')!.children[3];
+    expect(text(chapterKg)).toBe('error');
+    expect(text(d)).not.toMatch(/∞|Infinity|NaN/);
   });
 });
