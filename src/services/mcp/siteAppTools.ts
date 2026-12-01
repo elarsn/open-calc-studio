@@ -85,14 +85,16 @@ async function getItems(args: Args) {
 }
 
 async function newBudget(args: Args) {
-  const [{ useAppStore }, { createDefaultItems }, { uiText }] = await Promise.all([import('@/state/appStore'), import('@/data/defaultBudget'), import('@/i18n/uiText')]);
+  const [{ useAppStore }, { createDefaultItems }, { uiText }, { createNewEstimateSchedule }, { newEstimatePriceCountry }, { default: i18next }] = await Promise.all([import('@/state/appStore'), import('@/data/defaultBudget'), import('@/i18n/uiText'), import('@/services/settings/defaultCurrency'), import('@/services/pricing/priceLibraries'), import('i18next')]);
   const state = useAppStore.getState();
   const names = new Set(state.documents.map(doc => doc.fileName));
   const base = typeof args.fileName === 'string' && args.fileName.trim() ? args.fileName.trim() : uiText('newBudget', 'New budget');
   let fileName = base;
   for (let counter = 2; names.has(fileName); counter++) fileName = `${base} ${counter}`;
   const id = crypto.randomUUID();
-  state.addDocument({ id, filePath: null, fileName, isModified: false, items: createDefaultItems() });
+  // A new estimate, as the user's New command makes it: in the build's default currency (Stadsverkstad fork).
+  const schedule = { ...createNewEstimateSchedule(), priceCountry: newEstimatePriceCountry(i18next.language) };
+  state.addDocument({ id, filePath: null, fileName, isModified: false, items: createDefaultItems(), schedule });
   return { documentId: id, fileName };
 }
 

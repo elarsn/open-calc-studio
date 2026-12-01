@@ -225,7 +225,7 @@ export function MobileWorkspace() {
   const redoCount = useAppStore(s => s.redoStack.length);
   // Zelfde notatie en valuta als de rest van de app (issue #65).
   const money = { format: useMoney({ keepZero: true }) };
-  const { newFile, openFile, saveFile, saveFileAs } = useFileOperations();
+  const { newEstimate, openFile, saveFile, saveFileAs } = useFileOperations();
   const documents = useAppStore((s) => s.documents);
   const activeDocumentId = useAppStore((s) => s.activeDocumentId);
   const setActiveDocument = useAppStore((s) => s.setActiveDocument);
@@ -309,7 +309,7 @@ export function MobileWorkspace() {
       <div className="mobile-file-actions">
         <button type="button" disabled={!undoCount} onClick={() => { const s = useAppStore.getState(); const restored = s.undo(); if (restored) s.setItems(restored); }}>{t('undo')}</button>
         <button type="button" disabled={!redoCount} onClick={() => { const s = useAppStore.getState(); const restored = s.redo(); if (restored) s.setItems(restored); }}>{t('redo')}</button>
-        <button type="button" onClick={newFile}>{t('mobile.new')}</button>
+        <button type="button" onClick={newEstimate}>{t('mobile.new')}</button>
         <button type="button" onClick={() => void openFile()}>{t('open')}</button>
         <button type="button" className="mobile-primary" disabled={!activeDoc} onClick={() => void saveFile()}>{t('save')}</button>
         {activeDoc?.hostFile?.readOnly && <button type="button" onClick={() => void saveFileAs()}>{t('saveAs')}</button>}
@@ -346,7 +346,7 @@ export function MobileWorkspace() {
         <button type="button" aria-current={tab === 'sheets' ? 'page' : undefined} onClick={() => setTab('sheets')}>{t('mobile.sheets')}</button>
         <button type="button" aria-current={tab === 'prompt' ? 'page' : undefined} onClick={() => setTab('prompt')}>{t('mobile.prompt')}</button>
       </nav>
-    </> : <main className="mobile-welcome"><h1>{t('appName')}</h1><p>{t('noDocumentHint')}</p><button className="mobile-primary" type="button" onClick={newFile}>{t('newBudget')}</button><button type="button" onClick={() => void openFile()}>{t('open')}</button></main>}
+    </> : <main className="mobile-welcome"><h1>{t('appName')}</h1><p>{t('noDocumentHint')}</p><button className="mobile-primary" type="button" onClick={newEstimate}>{t('newBudget')}</button><button type="button" onClick={() => void openFile()}>{t('open')}</button></main>}
     {editing && <MobileItemEditor key={editing.id} item={editing} onClose={() => setEditingId(null)} />}
   </div>;
 }

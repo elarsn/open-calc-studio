@@ -1,5 +1,9 @@
 import { uiText } from '@/i18n/uiText';
 import { createDefaultItems } from '@/data/defaultBudget';
+import { createNewEstimateSchedule } from '@/services/settings/defaultCurrency';
+import { newEstimatePriceCountry } from '@/services/pricing/priceLibraries';
+import i18next from 'i18next';
+import type { CostSchedule } from '@/types/costModel';
 import { getSiteHost, HOST_RECENT_PREFIX } from '@/services/file/siteHost';
 import { openHostedFile, saveHostedFile } from '@/services/file/hostFileActions';
 import { pickHostFile } from '@/components/common/HostFileDialog';
@@ -92,7 +96,10 @@ export function useFileOperations() {
   }, [settings.recentFiles, updateSettings]);
 
   // ─── NEW FILE ───
-  const newFile = useCallback(() => {
+  // Without a schedule the store gives the tab its neutral default (EUR). The
+  // imports below and in Backstage call newFile() and then merge the file's
+  // schedule onto it, so that default must not carry the build's currency.
+  const addNewDocument = useCallback((schedule?: CostSchedule) => {
     const id = crypto.randomUUID();
     const baseName = t('newBudget');
     // Find next available number: "New budget", "New budget 2", "New budget 3", ...
@@ -104,8 +111,15 @@ export function useFileOperations() {
       fileName = `${baseName} ${counter}`;
       counter++;
     }
-    addDocument({ id, filePath: null, fileName, isModified: false, items: createDefaultItems() });
+    addDocument({ id, filePath: null, fileName, isModified: false, items: createDefaultItems(), ...(schedule ? { schedule } : {}) });
   }, [addDocument, t]);
+  const newFile = useCallback(() => addNewDocument(), [addNewDocument]);
+  /**
+   * A new, empty estimate from the user's "New" commands: in the build's
+   * default currency (Stadsverkstad fork). A passed schedule replaces the
+   * store's default wholesale, so the library country it would set is kept.
+   */
+  const newEstimate = useCallback(() => addNewDocument({ ...createNewEstimateSchedule(), priceCountry: newEstimatePriceCountry(i18next.language) }), [addNewDocument]);
 
   // ─── SAVE (to existing path, or delegate to Save As) ───
   const saveFile = useCallback(async () => {
@@ -409,5 +423,5 @@ export function useFileOperations() {
     input.click();
   }
 
-  return { newFile, saveFile, saveFileAs, openFile, openRecentFile };
+  return { newFile, newEstimate, saveFile, saveFileAs, openFile, openRecentFile };
 }

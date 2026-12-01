@@ -5,8 +5,8 @@ import { FileTabBar } from '@/components/layout/FileTabBar';
 import { useAppStore } from '@/state/appStore';
 import { deserializeProject } from '@/services/file/fileService';
 import i18next from '@/i18n/config';
-const mocks=vi.hoisted(()=>({choice:'save',save:vi.fn(),newFile:vi.fn(),write:vi.fn(async(..._args:unknown[])=>{}),window:vi.fn()}));
-vi.mock('@/hooks/useFileOperations',()=>({useFileOperations:()=>({saveFile:mocks.save,newFile:mocks.newFile,openRecentFile:vi.fn()})}));
+const mocks=vi.hoisted(()=>({choice:'save',save:vi.fn(),newFile:vi.fn(),newEstimate:vi.fn(),write:vi.fn(async(..._args:unknown[])=>{}),window:vi.fn()}));
+vi.mock('@/hooks/useFileOperations',()=>({useFileOperations:()=>({saveFile:mocks.save,newFile:mocks.newFile,newEstimate:mocks.newEstimate,openRecentFile:vi.fn()})}));
 vi.mock('@/components/common/UnsavedChangesDialog',()=>({showUnsavedChangesDialog:vi.fn(async()=>mocks.choice)}));
 vi.mock('@/services/windowBridge',()=>({onWindowBridgeMessage:()=>()=>{},sendCloseDetached:vi.fn()}));
 vi.mock('@tauri-apps/api/path',()=>({appDataDir:async()=>'/audit/'}));
@@ -28,4 +28,4 @@ it('Open in new window serializes the requested inactive tab with its own projec
  Object.defineProperty(window,'__TAURI_INTERNALS__',{value:{},configurable:true});await mount();await context('A');await act(async()=>menu('openInNewWindow').click());await vi.waitFor(()=>expect(mocks.window).toHaveBeenCalledOnce());const project=deserializeProject(String(mocks.write.mock.calls[0][1]));expect(project.schedule.projectName).toBe('Project A');expect(project.companyInfo?.name).toBe('Company A');expect((JSON.parse(String(mocks.write.mock.calls[0][1])) as {items:{id:string}[]}).items.map(i=>i.id)).toEqual(useAppStore.getState().documents.find(d=>d.id==='A')!.items.map(i=>i.id));expect(useAppStore.getState().activeDocumentId).toBe('B');
 });
 it('View beside targets the context tab without switching the active document',async()=>{await mount();await context('A');await act(async()=>menu('viewBeside').click());expect(useAppStore.getState().splitDocumentId).toBe('A');expect(useAppStore.getState().activeDocumentId).toBe('B');});
-it('document tabs switch content and the add-tab button calls New',async()=>{await mount();await act(async()=>tab('A').click());expect(useAppStore.getState().activeDocumentId).toBe('A');await act(async()=>node.querySelector<HTMLButtonElement>('.file-tab-add')!.click());expect(mocks.newFile).toHaveBeenCalledOnce();});
+it('document tabs switch content and the add-tab button calls New',async()=>{await mount();await act(async()=>tab('A').click());expect(useAppStore.getState().activeDocumentId).toBe('A');await act(async()=>node.querySelector<HTMLButtonElement>('.file-tab-add')!.click());expect(mocks.newEstimate).toHaveBeenCalledOnce();expect(mocks.newFile).not.toHaveBeenCalled();});
