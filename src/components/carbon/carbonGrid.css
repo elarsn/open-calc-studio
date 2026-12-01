@@ -52,8 +52,14 @@
 }
 .carbon-tag:hover { text-decoration: underline; }
 /* The ring is drawn inside the tag: the grid cell's overflow: hidden would
-   clip an outline drawn outside it. */
-.carbon-tag:focus-visible {
+   clip an outline drawn outside it. `button.` raises the specificity to
+   (0,2,1), so this beats `.oa-app :focus-visible` (0,2,0, outline-offset 2px)
+   in openaec-components.css regardless of stylesheet order. Only the button
+   variant can take focus; the static span tag is not matched.
+   Footprint: the 2px outline at -2px covers the 1px border plus 1px of the
+   0 4px padding / 12px line box, so the 9px capitals keep clear space.
+   An outline (not a box-shadow) also shows in forced-colours mode. */
+button.carbon-tag:focus-visible {
   outline: 2px solid var(--oa-focus);
   outline-offset: -2px;
 }

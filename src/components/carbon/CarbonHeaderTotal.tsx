@@ -88,7 +88,7 @@ export function CarbonHeaderTotal() {
         {view.tag && <span className={`carbon-tag carbon-tag--${view.tag === 'error' ? 'error' : 'warning'} carbon-tag--static`}>{t(`tag.${view.tag}`)}</span>}
         {view.value && <span>{view.value}</span>}
       </strong>
-      <span className="carbon-header-detail">{view.detail}</span>
+      <span className="carbon-header-detail" title={view.detail}>{view.detail}</span>
     </button>
   );
 }

@@ -32,7 +32,9 @@
 a.carbon-card-link { color: var(--oa-accent-text); }
 a.carbon-card-link:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
 .carbon-card-done { font-size: var(--oa-size-label); align-self: center; }
-.carbon-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.carbon-card-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* At the narrowest panel a button may not be wider than the card: its text wraps instead. */
+.carbon-card-actions > .oa-button { max-width: 100%; white-space: normal; height: auto; min-height: 24px; text-align: center; }
 .carbon-card-error { padding: 6px 8px; border-inline-start: 3px solid var(--oa-error); background: var(--oa-error-tint); color: var(--oa-text); border-radius: var(--oa-radius-small); }
 .carbon-card-notice { padding: 6px 8px; border-inline-start: 3px solid var(--oa-warning); background: var(--oa-hover); border-radius: var(--oa-radius-small); }
 .carbon-card-list ul { margin: 6px 0 0; }
@@ -57,7 +59,24 @@ a.carbon-card-link:focus-visible { outline: 2px solid var(--oa-focus); outline-o
 /* The third line hangs below the block, out of the flow: label and number then share baselines with
    the cost block next to it (both two lines). The header is at least 100 px high with 12-16 px padding
    and does not clip, so the line stays inside it. */
-.workspace-total.carbon-header-total > .carbon-header-detail { position: absolute; top: 100%; right: 0; margin-top: 4px; }
+.workspace-total.carbon-header-total > .carbon-header-detail {
+  position: absolute; top: 100%; left: auto; right: 0; margin-top: 4px;
+  /* May extend left of the block, but at most 30% of the header's width (the header is a query
+     container whenever the block is in it, see below), which keeps it clear of the project heading's
+     status line; longer text is cut with "…" and is in full in the title. */
+  width: max-content; max-width: 30cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+}
+/* The header yields room to the project title as it narrows (normal height; the low-window rules
+   are below). The header is not a query container at normal height, so it is made one here, only
+   when the carbon block is in it: with the feature off the header is exactly as before. */
+.workspace-header:has(> .carbon-header-total) { container-type: inline-size; }
+@container (max-width: 620px) {
+  .workspace-total.carbon-header-total > .oa-mono-label,
+  .workspace-total.carbon-header-total > .carbon-header-detail { display: none; }
+}
+@container (max-width: 480px) {
+  .workspace-total.carbon-header-total { display: none; }
+}
 /* Low windows: the header is one line. The third line and the label go; the number with its unit
    and tag stays (the accessible name keeps the label, "all variants" included). */
 @media (max-height: 760px) {

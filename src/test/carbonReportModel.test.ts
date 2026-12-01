@@ -683,12 +683,25 @@ describe('print layout (design review)', () => {
     expect(html).toContain('@page { size: A4 landscape; margin: 12mm; }');
     expect(html).toContain('.carbon-print a.url { overflow-wrap: anywhere; }');
     expect(html).toContain('.carbon-print .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }');
-    expect(html).toContain('.carbon-print .wide { width: 30%; overflow-wrap: normal; word-break: normal; }');
+    expect(html).toContain('.carbon-print .wide { width: 30%; }');
+    // N4: Description 22 %, Source 22 %, Note 16 %; text wraps between words, never hyphenated.
+    expect(html).toContain('.carbon-print .desc { width: 22%; }');
+    expect(html).toContain('.carbon-print .src { width: 22%; }');
+    expect(html).toContain('.carbon-print .note { width: 16%; }');
+    expect(html).toContain('.carbon-print .wide, .carbon-print .desc, .carbon-print .src, .carbon-print .note { hyphens: manual; overflow-wrap: break-word; word-break: normal; }');
+    // N3: the summary is sized to its content; no percentage width on its cells.
+    expect(html).toContain('.carbon-print table.summary { width: auto; max-width: 100%; }');
+    expect(html).toContain('.carbon-print table.summary th, .carbon-print table.summary td { width: auto; }');
     expect(html).not.toContain('break-all');
+    expect(html).not.toMatch(/hyphens:\s*auto/);
     const doc = new DOMParser().parseFromString(html, 'text/html');
+    const summary = [...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === 'Summary')!;
+    expect(summary.className).toBe('summary');
+    // Values right-aligned (num), the coverage sentence an ordinary cell.
+    expect([...summary.querySelectorAll('td')].map((c) => c.className)).toEqual(['num', '', 'num', 'num']);
     const factors = [...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === 'Factors and sources')!;
     const classes = (sel: string) => [...factors.querySelectorAll(sel)].map((c) => c.className);
-    const expected = ['tight', 'wide', 'num', 'tight', 'num', 'tight', '', 'num', 'tight', 'wide', ''];
+    const expected = ['tight', 'desc', 'num', 'tight', 'num', 'tight', '', 'num', 'tight', 'src', 'note'];
     expect(classes('thead th')).toEqual(expected);
     for (const tr of factors.querySelectorAll('tbody tr')) expect([...tr.children].map((c) => c.className)).toEqual(expected);
     // The URL is the only element with the anywhere-break class.

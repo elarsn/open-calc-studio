@@ -29,10 +29,12 @@ function figure(fig: CarbonReportFigure, model: CarbonReportModel, unit = ''): s
 /**
  * How a print column is laid out: 'num' right-aligned and never wrapped;
  * 'tight' (numbers, units, short words) as narrow as its content; 'wide'
- * (description, source) takes the remaining width and wraps at word
- * boundaries; '' an ordinary wrapping column.
+ * a text column of the smaller tables (30 %); in "Factors and sources",
+ * 'desc' and 'src' (22 % each) and 'note' (16 %) share the width the
+ * tight and numeric columns leave; '' an ordinary wrapping column. Text
+ * columns wrap at word boundaries and are never hyphenated.
  */
-type ColKind = 'num' | 'tight' | 'wide' | '';
+type ColKind = 'num' | 'tight' | 'wide' | 'desc' | 'src' | 'note' | '';
 
 const colClass = (kind: ColKind | undefined) => (kind ? ` class="${kind}"` : '');
 
@@ -83,8 +85,8 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
 
   parts.push(`<h2>${n++} ${esc(l.factors)}</h2>`);
   parts.push(table(l.factors, [
-    [l.col.nr, 'tight'], [l.col.description, 'wide'], [l.col.quantity, 'num'], [l.col.unit, 'tight'], [l.col.factor, 'num'], [l.col.per, 'tight'],
-    [l.col.conversion, ''], [l.col.kg, 'num'], [l.col.dataType, 'tight'], [l.col.source, 'wide'], [l.col.note, ''],
+    [l.col.nr, 'tight'], [l.col.description, 'desc'], [l.col.quantity, 'num'], [l.col.unit, 'tight'], [l.col.factor, 'num'], [l.col.per, 'tight'],
+    [l.col.conversion, ''], [l.col.kg, 'num'], [l.col.dataType, 'tight'], [l.col.source, 'src'], [l.col.note, 'note'],
   ], model.factors.map((r) => [
     esc(r.nr), esc(r.description), esc(r.quantity), esc(r.unit), esc(r.factor), esc(r.per), esc(r.conversion), esc(r.kg),
     esc(r.dataType), sourceCell(r.source, r.sourceUrl), esc(r.note),
@@ -113,8 +115,17 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
     .carbon-print tr { page-break-inside: avoid; }
     .carbon-print .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
     .carbon-print .tight { white-space: nowrap; width: 1%; }
-    .carbon-print .wide { width: 30%; overflow-wrap: normal; word-break: normal; }
-    .carbon-print table.summary { width: auto; }
+    .carbon-print .wide { width: 30%; }
+    .carbon-print .desc { width: 22%; }
+    .carbon-print .src { width: 22%; }
+    .carbon-print .note { width: 16%; }
+    /* Text wraps between words; a word that cannot fit alone may break, but nothing is hyphenated. */
+    .carbon-print .wide, .carbon-print .desc, .carbon-print .src, .carbon-print .note { hyphens: manual; overflow-wrap: break-word; word-break: normal; }
+    /* The summary is sized to its content, as on screen. Percentage widths on its cells
+       (the 1 % of .num) would stretch an auto-width table to the page, so they are reset. */
+    .carbon-print table.summary { width: auto; max-width: 100%; }
+    .carbon-print table.summary th, .carbon-print table.summary td { width: auto; }
+    .carbon-print table.summary th { padding-right: 16pt; }
     .carbon-print .tag { border: 1px solid #000; padding: 0 3pt; font-size: 7pt; text-transform: uppercase; font-weight: 600; }
     .carbon-print a { color: inherit; }
     /* Only a URL may break anywhere: it has no word boundaries. */
