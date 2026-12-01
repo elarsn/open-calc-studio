@@ -1,0 +1,188 @@
+{
+  "columns": {
+    "factor": "CO₂e-factor",
+    "factorAbbr": "kg/eh",
+    "total": "kg\u00a0CO₂e",
+    "totalAbbr": "A1–A3"
+  },
+  "tooltips": {
+    "factor": "CO₂e-factor (kg\u00a0CO₂e per gedeclareerde eenheid), fase A1–A3\nregel: instellen via Eigenschappen → CO₂-gegevens",
+    "total": "kg\u00a0CO₂e (A1–A3)\nregel: hoeveelheid × omrekening × factor\npost en hoofdstuk: Σ onderliggende regels\nDEELS = niet elke regel heeft een factor"
+  },
+  "tag": {
+    "missing": "ontbreekt",
+    "partial": "deels",
+    "error": "fout",
+    "complete": "compleet",
+    "notApplicable": "niet van toepassing"
+  },
+  "cell": {
+    "formula": "{{qty}}\u00a0{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "formulaConv": "{{qty}}\u00a0{{unit}} × {{conv}}\u00a0{{declaredUnit}}/{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "missing": "Deze regel heeft geen CO₂e-factor. Hij telt niet mee in de som, ook niet als nul.",
+    "partial": "Onvolledige som: {{covered}} van {{applicable}} regels hebben een factor.",
+    "partialBreakdown": "{{missing}} zonder factor, {{errors}} met een fout.",
+    "grandTotal": "Som A1–A3 van de middelenregels. Staartkosten en btw tellen niet mee.",
+    "open": "CO₂-gegevens openen",
+    "openReport": "CO₂-raming openen"
+  },
+  "card": {
+    "title": "CO₂-gegevens",
+    "factor": "CO₂e-factor A1–A3",
+    "factorPer": "kg\u00a0CO₂e per",
+    "factorPlaceholder": "bijv. 0,12",
+    "conversion": "Omrekening vanaf de regeleenheid",
+    "conversionNote": "Onderbouwing van de omrekening, bijv. dichtheid",
+    "conversionBuiltIn": "1\u00a0{{from}} = {{factor}}\u00a0{{to}} (ingebouwde omrekening)",
+    "dataType": "Gegevenstype",
+    "source": "Bron",
+    "sourceVersion": "Versie",
+    "sourceDate": "Datum van de gegevens",
+    "indicator": "Indicator",
+    "indicatorUnset": "Niet opgegeven",
+    "more": "Meer brongegevens",
+    "sourceItemId": "ID in de bron",
+    "sourceUrl": "Link",
+    "note": "Notitie",
+    "applied": "Toegevoegd op {{date}}",
+    "remove": "CO₂-gegevens verwijderen",
+    "nextMissing": "Volgende regel zonder factor",
+    "noneMissing": "Elke regel die een factor nodig heeft, heeft er een.",
+    "coverage": "{{covered}} van {{applicable}} regels hebben een factor",
+    "rowsToFix": "Aan te vullen regels ({{count}})",
+    "labour": "Arbeid en materieel vallen buiten A1–A3 en tellen niet mee.",
+    "barePost": "Deze post heeft kosten maar geen middelenregels. Voeg een middelenregel toe om een CO₂e-factor op te geven.",
+    "undoLabel": "CO₂-gegevens wijzigen"
+  },
+  "dataType": {
+    "generic": "Generiek",
+    "specific": "Productspecifiek",
+    "own": "Eigen waarde"
+  },
+  "dataTypeHelp": {
+    "generic": "Gemiddelde waarde uit een database.",
+    "specific": "Waarde voor één product, bijv. uit een EPD.",
+    "own": "Eigen aanname. Licht in de notitie toe waarop die is gebaseerd."
+  },
+  "warn": {
+    "noSource": "Geen bron opgegeven. De factor telt mee; het rapport vermeldt ‘bron ontbreekt’.",
+    "zeroNoNote": "De factor is 0. Leg in de notitie uit waarom, zodat duidelijk is dat het een bewuste aanname is.",
+    "editedToOwn": "De waarde is handmatig gewijzigd. Het gegevenstype is daarom Eigen waarde."
+  },
+  "error": {
+    "unitMismatch": "De regel staat in {{rowUnit}}, maar de factor geldt per {{declaredUnit}}. Geef op hoeveel {{declaredUnit}} één {{rowUnit}} is. Er wordt geen omrekening aangenomen.",
+    "staleConversion": "De omrekening is ingevoerd voor {{fromUnit}}, maar de regel staat nu in {{rowUnit}}. Voer de omrekening opnieuw in.",
+    "previousConversion": "Eerder: 1\u00a0{{fromUnit}} = {{factor}}\u00a0{{declaredUnit}}",
+    "invalidConversion": "De omrekening moet een getal groter dan 0 zijn.",
+    "invalidFactor": "Voer de factor in als getal.",
+    "generic": "De CO₂-waarde van deze regel kan niet worden berekend. Controleer eenheid, omrekening en factor.",
+    "ambiguousNumber": "Dit getal kan op twee manieren worden gelezen. Schrijf het zonder scheidingsteken voor duizendtallen en met {{decimal}} als decimaalteken.",
+    "invalidLink": "Voer een webadres in dat begint met http:// of https://.",
+    "invalidDate": "Voer de datum in als JJJJ-MM-DD.",
+    "chooseUnit": "Kies de eenheid waarvoor de factor geldt. De eenheid van de regel kan niet worden gebruikt."
+  },
+  "summary": {
+    "label": "CO₂ · A1–A3",
+    "coverage": "{{covered}} van {{applicable}} regels",
+    "perArea": "{{value}}\u00a0kg\u00a0CO₂e/m² {{area}}",
+    "empty": "Nog geen regels met CO₂-gegevens",
+    "allVariants": "alle varianten",
+    "aria": "CO₂ A1–A3: {{value}}. {{coverage}}. Open de CO₂-raming.",
+    "ariaPartial": "onvolledige som"
+  },
+  "unit": {
+    "kg": "kg\u00a0CO₂e",
+    "t": "t\u00a0CO₂e",
+    "perM2": "kg\u00a0CO₂e/m²"
+  },
+  "ribbon": {
+    "toggle": "CO₂",
+    "toggleOn": "CO₂ staat aan voor deze begroting. Klik om uit te zetten; de CO₂-gegevens op de regels blijven bewaard.",
+    "toggleOff": "CO₂ (kg\u00a0CO₂e, A1–A3) naast de kosten inschakelen in deze begroting",
+    "report": "CO₂",
+    "reportTitle": "CO₂-raming — factoren, bronnen, dekking en aannames"
+  },
+  "settings": {
+    "title": "CO₂",
+    "enable": "CO₂ berekenen in deze begroting",
+    "enableHelp": "Voegt CO₂e-kolommen, CO₂-gegevens op middelenregels en een CO₂-totaal toe. De kosten veranderen niet.",
+    "area": "Oppervlakte voor kg\u00a0CO₂e/m²",
+    "areaNone": "Geen (niet per m² tonen)",
+    "areaAuto": "Automatisch ({{name}})",
+    "areaAutoNone": "Automatisch (geen BVO gevonden)",
+    "areaOption": "{{name}} – {{value}}\u00a0m²",
+    "areaEmpty": "Er is geen kengetal in m² met een waarde. Voeg er een toe bij Projectkengetallen, bijvoorbeeld BVO."
+  },
+  "report": {
+    "title": "CO₂-raming",
+    "variant": "variant {{name}}",
+    "active": "(actief)",
+    "scopeHeading": "Afbakening",
+    "scope": "Dit is een CO₂-raming voor de vroege ontwerpfase. Zij omvat de productfase A1–A3 van de middelen die in de begroting een CO₂e-factor hebben. Transport, bouw, gebruik en einde levensduur vallen erbuiten, evenals arbeid, materieel, staartkosten en btw. Regels zonder factor tellen niet mee en staan onder ‘Ontbrekend en fouten’. Het resultaat is een rekenbasis. Het is geen gecertificeerde levenscyclusanalyse (LCA) en geen MPG-berekening.",
+    "summary": "Samenvatting",
+    "total": "Totaal A1–A3",
+    "coverage": "Dekking",
+    "coverageLine": "{{covered}} van {{applicable}} regels hebben een factor · {{missing}} ontbreken · {{errors}} met een fout",
+    "perArea": "Per m² ({{area}}, {{value}}\u00a0m²)",
+    "cost": "Begroting excl. btw",
+    "chapters": "Per hoofdstuk",
+    "outsideChapters": "Regels buiten hoofdstukken",
+    "variants": "Varianten",
+    "factors": "Factoren en bronnen",
+    "assumptions": "Aannames",
+    "gaps": "Ontbrekend en fouten",
+    "notCounted": "Niet meegeteld",
+    "notCountedLine": "{{count}} regels arbeid en materieel (buiten A1–A3), staartkosten, btw en afronding.",
+    "mixedIndicators": "De factoren gebruiken verschillende indicatoren ({{list}}). De som mengt ze en moet met voorzichtigheid worden gelezen.",
+    "indicatorUnrecognised": "onbekende indicator",
+    "col": {
+      "nr": "Nr",
+      "description": "Omschrijving",
+      "quantity": "Hoeveelheid",
+      "unit": "Eh.",
+      "factor": "Factor",
+      "per": "per",
+      "conversion": "Omrekening",
+      "kg": "kg\u00a0CO₂e",
+      "dataType": "Gegevenstype",
+      "source": "Bron, versie, datum",
+      "note": "Notitie",
+      "reason": "Reden",
+      "code": "Code",
+      "chapter": "Hoofdstuk",
+      "cost": "Kosten",
+      "variant": "Variant",
+      "coverage": "Dekking",
+      "perM2": "kg\u00a0CO₂e/m²",
+      "assumption": "Aanname",
+      "estimate": "Begroting excl. btw"
+    },
+    "sourceMissing": "bron ontbreekt",
+    "reason": {
+      "missing": "geen factor",
+      "barePost": "kosten maar geen middelenregels",
+      "unit": "eenheid kan niet worden omgerekend",
+      "invalid": "CO₂-gegevens kunnen niet worden gelezen",
+      "quantity": "hoeveelheid of prijs van de regel is geen getal",
+      "nonFinite": "het resultaat is te groot om te tonen",
+      "staleConversion": "de omrekening is voor een andere eenheid ingevoerd",
+      "stage": "geen factor voor de fase"
+    },
+    "assumption": {
+      "own": "Eigen waarde",
+      "zero": "Factor 0",
+      "conversion": "Omrekening {{from}} → {{to}}"
+    },
+    "copy": "Tabel kopiëren",
+    "copied": "Gekopieerd",
+    "empty": "Nog geen regel heeft CO₂-gegevens. Selecteer een middelenregel en vul CO₂-gegevens in het eigenschappenpaneel in.",
+    "loading": "Rapporttaal wordt geladen…",
+    "truncated": "De eerste {{shown}} van {{total}} regels worden getoond. Afdrukken en Tabel kopiëren bevatten alle regels."
+  },
+  "scope": {
+    "short": "CO₂-raming voor de vroege ontwerpfase, alleen A1–A3. Geen gecertificeerde LCA en geen MPG-berekening."
+  },
+  "mobile": {
+    "summary": "CO₂ A1–A3"
+  }
+}

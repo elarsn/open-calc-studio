@@ -23,7 +23,7 @@ export function useKeyboardShortcuts() {
     activeRow, deleteItem, activeCol,
     copyItems, cutItems, pasteItems, clipboardItems,
   } = useAppStore();
-  const { newFile, saveFile, saveFileAs, openFile } = useFileOperations();
+  const { newEstimate, saveFile, saveFileAs, openFile } = useFileOperations();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -53,7 +53,7 @@ export function useKeyboardShortcuts() {
         if (restored) setItems(restored);
       } else if (letter('n')) {
         e.preventDefault();
-        newFile();
+        newEstimate();
       } else if (ctrl && e.shiftKey && key === 's') {
         e.preventDefault();
         void saveFileAs();
@@ -118,5 +118,5 @@ export function useKeyboardShortcuts() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [insertRegelBelow, undo, redo, setItems, items, pushHistory, activeRow, activeCol, deleteItem, newFile, saveFile, saveFileAs, openFile, copyItems, cutItems, pasteItems, clipboardItems]);
+  }, [insertRegelBelow, undo, redo, setItems, items, pushHistory, activeRow, activeCol, deleteItem, newEstimate, saveFile, saveFileAs, openFile, copyItems, cutItems, pasteItems, clipboardItems]);
 }

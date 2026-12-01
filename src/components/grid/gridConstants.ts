@@ -1,6 +1,7 @@
 import i18next from 'i18next';
 import type { GridColumn } from '@/types/costModel';
 import type { GridView } from '@/state/slices/uiSlice';
+import { getCarbonColumns } from '@/components/carbon/carbonColumns';
 
 export const ROW_HEIGHT = 24;
 export const OVERSCAN = 10;
@@ -123,13 +124,13 @@ export const WPCALC_COLUMNS: GridColumn[] = WPCALC_COLUMN_DEFS.map(resolveColumn
 export const INSCHRIJFSTAAT_COLUMNS: GridColumn[] = INSCHRIJFSTAAT_COLUMN_DEFS.map(resolveColumn);
 
 /** Get the column set for the active grid view (labels in de actieve taal) */
-export function getColumnsForView(view: GridView, branchesEnabled = false): GridColumn[] {
+export function getColumnsForView(view: GridView, branchesEnabled = false, carbonEnabled = false): GridColumn[] {
   let defs: ColumnDef[];
   if (view === 'wpcalc') defs = WPCALC_COLUMN_DEFS;
   else if (view === 'inschrijfstaat') defs = INSCHRIJFSTAAT_COLUMN_DEFS;
   else if (view === 'simple') defs = SIMPLE_COLUMN_DEFS;
   else defs = GRID_COLUMN_DEFS;
-  const cols = defs.map(resolveColumn);
+  const cols = [...defs.map(resolveColumn), ...(carbonEnabled ? getCarbonColumns(view) : [])]; // carbon last (Stadsverkstad)
   if (branchesEnabled) {
     const branchColumn = resolveColumn(BRANCH_COLUMN_DEF);
     // Insert directly after ID column (sortIndex)

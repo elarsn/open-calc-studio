@@ -17,7 +17,7 @@ interface TabContextMenu {
 export const FileTabBar: React.FC = () => {
   const { t } = useTranslation();
   const { documents, activeDocumentId, setActiveDocument, removeDocument } = useAppStore();
-  const { newFile, saveFile, openRecentFile } = useFileOperations();
+  const { newEstimate, saveFile, openRecentFile } = useFileOperations();
   const [contextMenu, setContextMenu] = useState<TabContextMenu | null>(null);
   const [dockDropActive, setDockDropActive] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -302,7 +302,7 @@ export const FileTabBar: React.FC = () => {
       {documents.length === 0 && (
         <span className="file-tab-hint">{t("noDocumentOpen")}</span>
       )}
-      <button className="file-tab-add" onClick={newFile} title={t("new")}>
+      <button className="file-tab-add" onClick={newEstimate} title={t("new")}>
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
           <line x1="6" y1="2" x2="6" y2="10" />
           <line x1="2" y1="6" x2="10" y2="6" />

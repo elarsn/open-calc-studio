@@ -35,6 +35,7 @@ import { PropertiesPanel } from "./components/panels/PropertiesPanel";
 import { ResourcePicker } from "./components/library/ResourcePicker";
 import { SpreadsheetReturnBar, SubSheetTabBar } from "./components/grid/SubSheetTabBar";
 import WizardModal from "./components/wizard/WizardModal";
+import { CarbonReportDialog } from "./components/carbon/CarbonReportDialog";
 import { SubSheetEditor } from "./components/grid/SubSheetEditor";
 import { SplitGridPane } from "./components/grid/SplitGridPane";
 import { ChatPanel } from "./components/chat/ChatPanel";
@@ -711,6 +712,7 @@ function App() {
       <ResourcePicker />
       <QuantityOriginDialog />
       <WizardModal open={activeDialog === 'wizard'} onClose={closeDialog} />
+      <CarbonReportDialog />
     </div>
   );
 }

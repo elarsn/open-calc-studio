@@ -93,7 +93,7 @@ export default function Backstage({ open, onClose, onOpenSettings }: BackstagePr
       return () => clearTimeout(timer);
     }
   }, [open]);
-  const { newFile, saveFile, saveFileAs, openFile, openRecentFile } = useFileOperations();
+  const { newFile, newEstimate, saveFile, saveFileAs, openFile, openRecentFile } = useFileOperations();
   const {
     schedule, items, companyInfo, offerte, settings,
   } = useAppStore();
@@ -715,7 +715,7 @@ export default function Backstage({ open, onClose, onOpenSettings }: BackstagePr
           <span>{t("file")}</span>
         </button>
         <div className="backstage-items">
-          <MenuItem icon={ICONS.new} label={t("new")} shortcut="Ctrl+N" onClick={() => actionAndClose(newFile)} />
+          <MenuItem icon={ICONS.new} label={t("new")} shortcut="Ctrl+N" onClick={() => actionAndClose(newEstimate)} />
           <MenuItem icon={ICONS.open} label={t("open")} shortcut="Ctrl+O" active={activePanel === "open"} onClick={() => setActivePanel("open")} />
           <MenuItem icon={ICONS.save} label={t("save")} shortcut="Ctrl+S" onClick={() => { onClose(); void saveFile(); }} />
           <MenuItem icon={ICONS.save} label={t("saveAs")} shortcut="Ctrl+Shift+S" onClick={() => { onClose(); void saveFileAs(); }} />

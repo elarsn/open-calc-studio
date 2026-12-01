@@ -6,6 +6,7 @@ import { useAppStore } from '@/state/appStore';
 import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 import type { GridColumn } from '@/types/costModel';
 import { getGridCellDisplayValue } from '@/services/clipboard/excelClipboard';
+import { isCarbonEnabled } from '@/services/carbon/carbonSettings';
 
 export const GridHeader: React.FC = () => {
   // useTranslation zorgt óók voor een herrender bij taalwissel, zodat
@@ -21,7 +22,8 @@ export const GridHeader: React.FC = () => {
   const resizing = useRef<{ column: GridColumn; startX: number; startWidth: number } | null>(null);
 
   const branchesEnabled = useAppStore((s) => s.schedule.branchesEnabled ?? false);
-  const columns = getColumnsForView(gridView, branchesEnabled);
+  const carbonEnabled = useAppStore((s) => isCarbonEnabled(s.schedule));
+  const columns = getColumnsForView(gridView, branchesEnabled, carbonEnabled);
 
   const [menu, setMenu] = useState<{ x: number; y: number; column: GridColumn } | null>(null);
 

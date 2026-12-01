@@ -32,6 +32,9 @@ import type { CodeEntry } from '@/data/codeLibrary';
 import { useVariantItems } from '@/hooks/useVariantItems';
 import { MeasurementLinesBlock, MEASUREMENT_MIN_WIDTH, MEASUREMENT_TRAILING, MEASUREMENT_VIEWS, measurementBlockHeight } from './MeasurementLinesBlock';
 import { hasMeasurementLines } from '@/services/measurement/measurementLines';
+import { isCarbonEnabled } from '@/services/carbon/carbonSettings';
+import { carbonTotalCell } from '@/components/carbon/CarbonTotalCell';
+import { handleCarbonCellKey } from '@/components/carbon/carbonGridActions';
 
 const HEADER_HEIGHT = ROW_HEIGHT * 2;
 
@@ -78,9 +81,10 @@ export const CostGrid: React.FC = () => {
   const columnWidths = useAppStore((s) => s.columnWidths);
 
   const branchesEnabled = useAppStore(s => s.schedule.branchesEnabled ?? false);
+  const carbonEnabled = useAppStore(s => isCarbonEnabled(s.schedule));
   // i18n.language in de deps: bij taalwissel opnieuw oplossen zodat
   // kolomlabels/-tooltips in de nieuwe taal doorsijpelen naar de rijen.
-  const columns = useMemo(() => getColumnsForView(gridView, branchesEnabled), [gridView, branchesEnabled, i18n.language]);
+  const columns = useMemo(() => getColumnsForView(gridView, branchesEnabled, carbonEnabled), [gridView, branchesEnabled, carbonEnabled, i18n.language]);
   const changeTrackingSince = useAppStore(s => s.schedule.changeTrackingSince);
   const changeDisplayMode = useAppStore(s => s.schedule.changeDisplayMode ?? 'row');
 
@@ -322,6 +326,7 @@ export const CostGrid: React.FC = () => {
       setActiveCell(row, col, item?.id);
       const colDef = columns[col];
       if (!item) return;
+      if (handleCarbonCellKey(colDef?.key, item.id)) return;
       // Footerrijen: alleen de uren-cel start een edit
       if (item.id.startsWith('footer:')) {
         if (isHoursColumn(colDef?.key ?? '')) startEditing();
@@ -666,6 +671,7 @@ export const CostGrid: React.FC = () => {
                   }}
                 >
                   {col.key === 'description' && (heeftBtw ? t('totalInclVat') : t('totalExclVat'))}
+                  {carbonTotalCell(col.key)}
                   {/* Met valutateken is een groot bedrag breder dan de kolom: afkappen
                       met "…" en het volledige bedrag als tooltip (issue #65). */}
                   {col.key === 'total' && (

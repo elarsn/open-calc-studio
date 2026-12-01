@@ -1,0 +1,93 @@
+/* Carbon card, header block and mobile line (Stadsverkstad fork).
+   UI-SPEC-KLIMAT.md sections 2, 3 and 7. Existing variables only; the frame
+   and heading come from .quantity-origin-card. State is carried by words. */
+
+/* ── Card ── */
+.carbon-card { container-type: inline-size; }
+/* The card's grid track never grows past the card (200 px panel): content wraps instead. */
+.quantity-origin-card.carbon-card { grid-template-columns: minmax(0, 1fr); }
+/* Field labels in the panel's own style (sentence case, 11 px), not the mono label: it would uppercase the "e" of CO₂e. */
+.carbon-card .prop-label { margin-bottom: 0; }
+.carbon-card:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
+.carbon-card p { margin: 0; }
+.carbon-card-value { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.carbon-card-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.carbon-card-formula { font-family: var(--oa-font-numbers); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.carbon-card-field { display: grid; gap: 4px; min-width: 0; }
+.carbon-card-field .oa-field { width: 100%; }
+.carbon-card-factor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.carbon-card-factor-row > span, .carbon-card-per { white-space: nowrap; color: var(--oa-text-secondary); }
+.carbon-card-factor-row .oa-field.carbon-card-number { flex: 1 1 72px; width: auto; min-width: 72px; font-family: var(--oa-font-numbers); font-variant-numeric: tabular-nums; }
+.carbon-card-factor-row .oa-field.carbon-card-unit { flex: 0 1 84px; width: auto; min-width: 64px; }
+.carbon-card-help { font-size: var(--oa-size-label); }
+/* Version and date share a row once the card is wider than 230 px. */
+.carbon-card-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container (min-width: 230px) { .carbon-card-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* The compact (24 px) select: the arrow from select.oa-field is placed for 28 px; centre it. */
+.carbon-card select.oa-field.oa-field--compact { background-position: calc(100% - 12px) 10px, calc(100% - 8px) 10px; }
+.carbon-card-more { display: grid; gap: 8px; }
+.carbon-card-more[open] > summary { margin-bottom: 8px; }
+.carbon-card-more > .carbon-card-field + .carbon-card-field { margin-top: 8px; }
+.carbon-card-link { overflow-wrap: anywhere; font-size: var(--oa-size-label); }
+a.carbon-card-link { color: var(--oa-accent-text); }
+a.carbon-card-link:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
+.carbon-card-done { font-size: var(--oa-size-label); align-self: center; }
+.carbon-card-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* At the narrowest panel a button may not be wider than the card: its text wraps instead. */
+.carbon-card-actions > .oa-button { max-width: 100%; white-space: normal; height: auto; min-height: 24px; padding-block: 3px; text-align: center; }
+.carbon-card-error { padding: 6px 8px; border-inline-start: 3px solid var(--oa-error); background: var(--oa-error-tint); color: var(--oa-text); border-radius: var(--oa-radius-small); }
+.carbon-card-notice { padding: 6px 8px; border-inline-start: 3px solid var(--oa-warning); background: var(--oa-hover); border-radius: var(--oa-radius-small); }
+.carbon-card-list ul { margin: 6px 0 0; }
+.carbon-card-list li { padding: 0; background: transparent; margin: 2px 0; }
+.carbon-card-jump { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: flex-start; text-align: start; height: auto; min-height: 24px; }
+.carbon-card-jump > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carbon-card-jump:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 1px; }
+
+/* A tag that is a word, not a button (inside another button or in the card). */
+.carbon-tag--static { display: inline-block; cursor: inherit; vertical-align: middle; }
+.carbon-tag--static:hover { text-decoration: none; }
+
+/* ── Header block next to the cost total (same .workspace-total rules) ── */
+.carbon-header-total {
+  position: relative;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  cursor: pointer; border-radius: var(--oa-radius-small);
+}
+.carbon-header-total:focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 4px; }
+.carbon-header-total > strong { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.carbon-header-detail { font-size: 11px; color: var(--oa-text-secondary); white-space: nowrap; }
+/* The third line hangs below the block, out of the flow: label and number then share baselines with
+   the cost block next to it (both two lines). The header is at least 100 px high with 12-16 px padding
+   and does not clip, so the line stays inside it. */
+.workspace-total.carbon-header-total > .carbon-header-detail {
+  position: absolute; top: 100%; left: auto; right: 0; margin-top: 4px;
+  /* May extend left of the block, but at most 40% of the header's width (the header is a query
+     container whenever the block is in it, see below), which keeps it clear of the project heading's
+     status line; longer text is cut with "…" and is in full in the title. */
+  width: max-content; max-width: 40cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+}
+/* The header yields room to the project title as it narrows (normal height; the low-window rules
+   are below). The header is not a query container at normal height, so it is made one here, only
+   when the carbon block is in it: with the feature off the header is exactly as before. */
+.workspace-header:has(> .carbon-header-total) { container-type: inline-size; }
+@container (max-width: 620px) {
+  .workspace-total.carbon-header-total > .oa-mono-label,
+  .workspace-total.carbon-header-total > .carbon-header-detail { display: none; }
+}
+@container (max-width: 480px) {
+  .workspace-total.carbon-header-total { display: none; }
+}
+/* Low windows: the header is one line. The third line and the label go; the number with its unit
+   and tag stays (the accessible name keeps the label, "all variants" included). */
+@media (max-height: 760px) {
+  .workspace-total.carbon-header-total > .carbon-header-detail { display: none; }
+  .workspace-total.carbon-header-total > .oa-mono-label { display: none; }
+}
+
+/* ── Mobile line ── */
+.carbon-mobile-summary strong { display: inline-flex; align-items: center; gap: 6px; }
+/* `.mobile-summary span` (secondary grey) would otherwise win over the number and the tag:
+   the number takes the cost total's colour, the tag keeps its own. */
+.mobile-summary.carbon-mobile-summary strong > .carbon-mobile-value { color: inherit; }
+.mobile-summary.carbon-mobile-summary strong > .carbon-tag--warning { color: var(--oa-warning); }
+.mobile-summary.carbon-mobile-summary strong > .carbon-tag--error { color: var(--oa-error); }

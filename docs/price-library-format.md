@@ -146,6 +146,98 @@ Example: [`docs/examples/own-price-list.csv`](examples/own-price-list.csv). Open
 
 A file without a code and a description column is refused with a message that lists the columns found, and a price that is not a number is refused with its row number. Nothing is imported then.
 
+## Embodied carbon on an article (Stadsverkstad fork)
+
+> Only in the Stadsverkstad fork (`elarsn/open-calc-studio`). Upstream releases ignore this block.
+
+An article in a JSON library can carry an optional `carbon` block: emission factors in kg CO₂e per declared unit, with their source. The app uses it for its carbon estimate (stage A1–A3, early design stages). That estimate is not a certified LCA and not a climate declaration.
+
+- Only the JSON format carries carbon: country libraries and own JSON libraries. CSV, Excel, BMEcat and ZSX imports have no carbon column.
+- No built-in library carries carbon at present.
+- The block is checked when the file is read. One invalid block rejects the whole file, with a message that starts `Catalogue article <id>:` and names the field. Nothing is imported then.
+
+### Fields
+
+| Field | Required | Rule |
+|---|---|---|
+| `factors` | yes | Object with at least one stage. Keys: `A1-A3`, `A4`, `A5`; any other key is rejected. Each value a finite number. Negative values are allowed. The app calculates `A1-A3` only. |
+| `declaredUnit` | yes | The unit the factors are per. One of the accepted spellings below. |
+| `conversion` | no | Absent, `null`, or an object `{ fromUnit, factor, note? }`. See below. |
+| `dataType` | yes | `generic`, `specific` or `own`. |
+| `source` | yes | Non-empty text (surrounding spaces are removed). |
+| `sourceVersion` | yes | Text; may be empty (`""`). |
+| `sourceDate` | yes | `null`, or a real calendar date written `YYYY-MM-DD` (`2026-02-30` is rejected). |
+| `sourceItemId` | no | Text, e.g. an EPD registration number. |
+| `sourceUrl` | no | An `http://` or `https://` address. Anything else is rejected. |
+| `indicator` | no | `GWP-GHG`, `GWP-total` or `GWP-fossil`. |
+| `note` | no | Text. |
+| `catalogueId`, `libraryItemId`, `catalogueVersion` | no | Text. Replaced when a row takes the factor (see below). |
+| `appliedAt` | no | A date-time the app can read. Replaced when a row takes the factor. |
+| `locked` | no | `true` or `false`. Replaced by `false` when a row takes the factor. |
+
+For the optional text fields and `indicator`, `null` means absent. Keys the app does not know are dropped, not rejected.
+
+**Units.** Spelling is case-insensitive; surrounding spaces are ignored. Accepted: `st`/`stuk`, `m`/`m1`, `m²`/`m2`, `m³`/`m3`, `kg`, `ton`, `uur`, `dgn`/`dag`, `km`, `keer`, `ls`, `week`, `mnd`, `post`. `%` and `pm` are not physical units: they cannot be a declared unit, a conversion unit, or the unit of an article that carries carbon.
+
+**The article's own `unit`.** An article with a `carbon` block must have `unit` written as text, in one of the accepted spellings. Without it the file is rejected; a carbon factor never rides on a missing or guessed unit.
+
+**Conversion.** Needed when the declared unit differs from the article's unit and the two are not an exact built-in pair (kg/ton, m/km).
+
+- `fromUnit` must be the article's own `unit` and must differ from `declaredUnit`.
+- `factor` is the number of declared units per 1 article unit, a finite number greater than 0. Example: `2400` kg per m³.
+- `note` is optional text: what the factor is based on, e.g. a density.
+
+A declared unit that differs from the article's unit without a conversion or built-in pair is not rejected when the file is read. A row that takes such a factor shows a unit error in the estimate and is not counted until the user enters a conversion.
+
+### Example
+
+Made-up product, price and figures; the names are not real sources.
+
+```json
+{
+  "id": "example-carbon-library",
+  "name": "Example library with carbon",
+  "version": "2026-12",
+  "currency": "SEK",
+  "resources": [
+    {
+      "id": "ex-concrete-01",
+      "code": "EX.01",
+      "description": "Example concrete, ready-mixed",
+      "unit": "m³",
+      "resourceType": "materiaal",
+      "category": "Concrete",
+      "defaultUnitPrice": 1500,
+      "source": "Example supplier quotation",
+      "priceDate": "2026-11-01",
+      "carbon": {
+        "factors": { "A1-A3": 0.12 },
+        "declaredUnit": "kg",
+        "conversion": { "fromUnit": "m³", "factor": 2400, "note": "Density, example value" },
+        "dataType": "generic",
+        "source": "Example dataset",
+        "sourceVersion": "1.0",
+        "sourceDate": "2026-01-15",
+        "sourceItemId": "EX-0001",
+        "sourceUrl": "https://example.org/dataset/EX-0001",
+        "indicator": "GWP-GHG",
+        "note": "Illustration of the format only."
+      }
+    }
+  ]
+}
+```
+
+A row of 10 m³ from this article gets 10 × 2 400 × 0.12 = 2 880 kg CO₂e.
+
+### What happens in the estimate
+
+- Picking the article in the resource picker adds a row that gets its own copy of the validated block, in the same step as the price: one **Undo** removes both.
+- In that copy `catalogueId` and `catalogueVersion` are the library's own, `libraryItemId` is the article ID, `appliedAt` is the time of the pick, and `locked` is `false`.
+- The row's copy is self-contained: it stays when the library changes or is removed.
+- Price updates (**Review price updates**) do not refresh carbon. Refreshing carbon from a newer library version is a later step.
+- The project file does not store the library's carbon block; it stores the row's copy. See [the .ifcCalc format](ifccalc-formaat.md#klimaatgegevens-carbon-stadsverkstad-fork).
+
 ## Column preview and MCP (2026.48.0)
 
 For CSV/Excel, **Import library…** shows a column preview before saving.

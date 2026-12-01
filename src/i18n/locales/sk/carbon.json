@@ -1,0 +1,188 @@
+{
+  "columns": {
+    "factor": "CO₂e factor",
+    "factorAbbr": "kg/unit",
+    "total": "kg\u00a0CO₂e",
+    "totalAbbr": "A1–A3"
+  },
+  "tooltips": {
+    "factor": "CO₂e factor (kg\u00a0CO₂e per declared unit), stage A1–A3\nrow: set under Properties → Carbon data",
+    "total": "kg\u00a0CO₂e (A1–A3)\nrow: quantity × conversion × factor\npost and chapter: Σ of the rows below\nPARTIAL = not every row has a factor"
+  },
+  "tag": {
+    "missing": "missing",
+    "partial": "partial",
+    "error": "error",
+    "complete": "complete",
+    "notApplicable": "not applicable"
+  },
+  "cell": {
+    "formula": "{{qty}}\u00a0{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "formulaConv": "{{qty}}\u00a0{{unit}} × {{conv}}\u00a0{{declaredUnit}}/{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "missing": "This row has no CO₂e factor. It is left out of the sum, and not counted as zero.",
+    "partial": "Incomplete sum: {{covered}} of {{applicable}} rows have a factor.",
+    "partialBreakdown": "{{missing}} without a factor, {{errors}} with an error.",
+    "grandTotal": "Sum A1–A3 of the resource rows. Markups and VAT are not included.",
+    "open": "Open carbon data",
+    "openReport": "Open carbon estimate"
+  },
+  "card": {
+    "title": "Carbon data",
+    "factor": "CO₂e factor A1–A3",
+    "factorPer": "kg\u00a0CO₂e per",
+    "factorPlaceholder": "e.g. 0.12",
+    "conversion": "Conversion from the row's unit",
+    "conversionNote": "Basis for the conversion, e.g. density",
+    "conversionBuiltIn": "1\u00a0{{from}} = {{factor}}\u00a0{{to}} (built-in conversion)",
+    "dataType": "Data type",
+    "source": "Source",
+    "sourceVersion": "Version",
+    "sourceDate": "Date of the data",
+    "indicator": "Indicator",
+    "indicatorUnset": "Not stated",
+    "more": "More source details",
+    "sourceItemId": "ID in the source",
+    "sourceUrl": "Link",
+    "note": "Note",
+    "applied": "Added {{date}}",
+    "remove": "Remove carbon data",
+    "nextMissing": "Next row without a factor",
+    "noneMissing": "Every row that needs a factor has one.",
+    "coverage": "{{covered}} of {{applicable}} rows have a factor",
+    "rowsToFix": "Rows to complete ({{count}})",
+    "labour": "Labour and equipment are outside A1–A3 and are not counted.",
+    "barePost": "This post has a cost but no resource rows. Add a resource row to give it a CO₂e factor.",
+    "undoLabel": "Change carbon data"
+  },
+  "dataType": {
+    "generic": "Generic",
+    "specific": "Product-specific",
+    "own": "Own value"
+  },
+  "dataTypeHelp": {
+    "generic": "Average value from a database.",
+    "specific": "Value for one product, e.g. from an EPD.",
+    "own": "Your own assumption. Say in the note what it is based on."
+  },
+  "warn": {
+    "noSource": "No source given. The factor is counted, and the report lists it as “source missing”.",
+    "zeroNoNote": "The factor is 0. Say why in the note, so it reads as a deliberate assumption.",
+    "editedToOwn": "The value was changed by hand, so the data type is now Own value."
+  },
+  "error": {
+    "unitMismatch": "The row is in {{rowUnit}} but the factor is per {{declaredUnit}}. Enter how many {{declaredUnit}} one {{rowUnit}} is. No conversion is assumed.",
+    "staleConversion": "The conversion was entered for {{fromUnit}}, but the row is now in {{rowUnit}}. Enter the conversion again.",
+    "previousConversion": "Previous: 1\u00a0{{fromUnit}} = {{factor}}\u00a0{{declaredUnit}}",
+    "invalidConversion": "The conversion must be a number greater than 0.",
+    "invalidFactor": "Enter the factor as a number.",
+    "generic": "The carbon value of this row cannot be calculated. Check unit, conversion and factor.",
+    "ambiguousNumber": "This number can be read in two ways. Write it without a thousands separator and with {{decimal}} as the decimal sign.",
+    "invalidLink": "Enter a web address that starts with http:// or https://.",
+    "invalidDate": "Enter the date as YYYY-MM-DD.",
+    "chooseUnit": "Choose the unit the factor is declared per. The row's unit cannot be used."
+  },
+  "summary": {
+    "label": "Carbon · A1–A3",
+    "coverage": "{{covered}} of {{applicable}} rows",
+    "perArea": "{{value}}\u00a0kg\u00a0CO₂e/m² {{area}}",
+    "empty": "No rows with carbon data yet",
+    "allVariants": "all variants",
+    "aria": "Carbon A1–A3: {{value}}. {{coverage}}. Open the carbon estimate.",
+    "ariaPartial": "incomplete sum"
+  },
+  "unit": {
+    "kg": "kg\u00a0CO₂e",
+    "t": "t\u00a0CO₂e",
+    "perM2": "kg\u00a0CO₂e/m²"
+  },
+  "ribbon": {
+    "toggle": "Carbon",
+    "toggleOn": "Carbon is on for this estimate. Click to turn off; the carbon data on the rows is kept.",
+    "toggleOff": "Turn on carbon (kg\u00a0CO₂e, A1–A3) next to cost in this estimate",
+    "report": "Carbon",
+    "reportTitle": "Carbon estimate — factors, sources, coverage and assumptions"
+  },
+  "settings": {
+    "title": "Carbon",
+    "enable": "Calculate carbon in this estimate",
+    "enableHelp": "Adds CO₂e columns, carbon data on resource rows and a carbon total. Costs are not affected.",
+    "area": "Area for kg\u00a0CO₂e/m²",
+    "areaNone": "None (do not show per m²)",
+    "areaAuto": "Automatic ({{name}})",
+    "areaAutoNone": "Automatic (no BVO found)",
+    "areaOption": "{{name}} – {{value}}\u00a0m²",
+    "areaEmpty": "There is no key figure in m² with a value. Add one under Project key figures, for example BVO."
+  },
+  "report": {
+    "title": "Carbon estimate",
+    "variant": "variant {{name}}",
+    "active": "(active)",
+    "scopeHeading": "Scope",
+    "scope": "This is a carbon estimate for early design stages. It covers the product stage A1–A3 for the resources that have a CO₂e factor in the estimate. Transport, construction, use and end of life are not included, nor are labour, equipment, markups or VAT. Rows without a factor are not counted and are listed under “Missing and errors”. The result is a basis for calculation. It is not a certified life cycle assessment (LCA) and not a climate declaration.",
+    "summary": "Summary",
+    "total": "Total A1–A3",
+    "coverage": "Coverage",
+    "coverageLine": "{{covered}} of {{applicable}} rows have a factor · {{missing}} missing · {{errors}} with an error",
+    "perArea": "Per m² ({{area}}, {{value}}\u00a0m²)",
+    "cost": "Estimate excl. VAT",
+    "chapters": "By chapter",
+    "outsideChapters": "Rows outside chapters",
+    "variants": "Variants",
+    "factors": "Factors and sources",
+    "assumptions": "Assumptions",
+    "gaps": "Missing and errors",
+    "notCounted": "Not counted",
+    "notCountedLine": "{{count}} labour and equipment rows (outside A1–A3), markups, VAT and rounding.",
+    "mixedIndicators": "The factors use different indicators ({{list}}). The sum mixes them and should be read with care.",
+    "indicatorUnrecognised": "unknown indicator",
+    "col": {
+      "nr": "No.",
+      "description": "Description",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "factor": "Factor",
+      "per": "per",
+      "conversion": "Conversion",
+      "kg": "kg\u00a0CO₂e",
+      "dataType": "Data type",
+      "source": "Source, version, date",
+      "note": "Note",
+      "reason": "Reason",
+      "code": "Code",
+      "chapter": "Chapter",
+      "cost": "Cost",
+      "variant": "Variant",
+      "coverage": "Coverage",
+      "perM2": "kg\u00a0CO₂e/m²",
+      "assumption": "Assumption",
+      "estimate": "Estimate excl. VAT"
+    },
+    "sourceMissing": "source missing",
+    "reason": {
+      "missing": "no factor",
+      "barePost": "cost but no resource rows",
+      "unit": "unit cannot be converted",
+      "invalid": "carbon data cannot be read",
+      "quantity": "the row's quantity or price is not a number",
+      "nonFinite": "the result is too large to show",
+      "staleConversion": "the conversion was entered for another unit",
+      "stage": "no factor for the stage"
+    },
+    "assumption": {
+      "own": "Own value",
+      "zero": "Factor 0",
+      "conversion": "Conversion {{from}} → {{to}}"
+    },
+    "copy": "Copy table",
+    "copied": "Copied",
+    "empty": "No row has carbon data yet. Select a resource row and fill in Carbon data in the Properties panel.",
+    "loading": "Loading the report language…",
+    "truncated": "Showing the first {{shown}} of {{total}} rows. Print and Copy table include all rows."
+  },
+  "scope": {
+    "short": "Carbon estimate for early design stages, A1–A3 only. Not a certified LCA and not a climate declaration."
+  },
+  "mobile": {
+    "summary": "Carbon A1–A3"
+  }
+}

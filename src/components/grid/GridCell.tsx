@@ -9,6 +9,7 @@ import { useAppStore } from '@/state/appStore';
 import { formatUnit } from '@/i18n/formatUnit';
 import { resolvePdfQuantity } from '@/services/pdf/pdfWorkspace';
 import { uiText } from '@/i18n/uiText';
+import { carbonCellContent } from '@/components/carbon/CarbonCellContent';
 
 interface Props {
   item: CostItem;
@@ -416,7 +417,7 @@ export const GridCell: React.FC<Props> = React.memo(({ item, column, colWidth, r
           fontSize: item.textSize ? `${item.textSize}px` : undefined,
         }}>{getValue()}</span>
       ) : (
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getValue()}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{carbonCellContent(column.key, item, isChapterFooter) ?? getValue()}</span>
       )}
       {/* Btw-tarief-markering: klein label achter de omschrijving zodat
           zichtbaar is welke onderdelen laag/hoog belast zijn (rechtermuisknop

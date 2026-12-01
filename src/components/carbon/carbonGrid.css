@@ -1,0 +1,74 @@
+/* Carbon cells in the grid (Stadsverkstad fork). UI-SPEC-KLIMAT.md section 1.
+   Existing variables only; row height unchanged (24 px). The state is carried
+   by the word in the tag, the colour only supports it. */
+
+.carbon-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Too narrow a column: the number is cut with "…", the tag stays. */
+.carbon-cell-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Font inherited from the cell, as for the amounts beside it: the number
+     font only where the view right-aligns (WorkspaceShell.css). */
+}
+
+/* A hidden column (0 px, is-hidden) keeps no focusable tag. */
+.grid-cell.is-hidden .carbon-cell,
+.grid-total-cell.is-hidden .carbon-cell { display: none; }
+
+/* Same geometry as the VAT badge in the description column. */
+.carbon-tag {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 9px;
+  line-height: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.carbon-tag--warning {
+  color: var(--oa-warning);
+  background: var(--oa-warning-tint);
+  border-color: var(--oa-warning);
+}
+.carbon-tag--error {
+  color: var(--oa-error);
+  background: var(--oa-error-tint);
+  border-color: var(--oa-error);
+}
+.carbon-tag:hover { text-decoration: underline; }
+/* The ring is drawn inside the tag: the grid cell's overflow: hidden would
+   clip an outline drawn outside it. `button.` raises the specificity to
+   (0,2,1), so this beats `.oa-app :focus-visible` (0,2,0, outline-offset 2px)
+   in openaec-components.css regardless of stylesheet order. Only the button
+   variant can take focus; the static span tag is not matched.
+   Footprint: the 2px outline at -2px covers the 1px border plus 1px of the
+   0 4px padding / 12px line box, so the 9px capitals keep clear space.
+   An outline (not a box-shadow) also shows in forced-colours mode. */
+button.carbon-tag:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: -2px;
+}
+/* A row without a card (rolled-up root text row): a plain label, nothing to click. */
+.carbon-tag--static { cursor: default; }
+.carbon-tag--static:hover { text-decoration: none; }
+
+/* Total row: the estimate's sum in bold, pushed to the right edge like the amount. */
+.carbon-total {
+  margin-left: auto;
+  font-weight: 700;
+}

@@ -1,0 +1,188 @@
+{
+  "columns": {
+    "factor": "Klimatfaktor",
+    "factorAbbr": "kg/enh",
+    "total": "kg\u00a0CO₂e",
+    "totalAbbr": "A1–A3"
+  },
+  "tooltips": {
+    "factor": "Klimatfaktor (kg\u00a0CO₂e per deklarerad enhet), skede A1–A3\nrad: anges under Egenskaper → Klimatdata",
+    "total": "kg\u00a0CO₂e (A1–A3)\nrad: mängd × omräkning × faktor\npost och kapitel: Σ underliggande rader\nDELVIS = alla rader har inte faktor"
+  },
+  "tag": {
+    "missing": "saknas",
+    "partial": "delvis",
+    "error": "fel",
+    "complete": "komplett",
+    "notApplicable": "ej tillämpligt"
+  },
+  "cell": {
+    "formula": "{{qty}}\u00a0{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "formulaConv": "{{qty}}\u00a0{{unit}} × {{conv}}\u00a0{{declaredUnit}}/{{unit}} × {{factor}}\u00a0kg\u00a0CO₂e/{{declaredUnit}} = {{result}}\u00a0kg\u00a0CO₂e",
+    "missing": "Raden saknar klimatfaktor. Den räknas inte med i summan, och inte som noll.",
+    "partial": "Ofullständig summa: {{covered}} av {{applicable}} rader har klimatfaktor.",
+    "partialBreakdown": "{{missing}} saknar faktor, {{errors}} har fel.",
+    "grandTotal": "Summa A1–A3 för resursraderna. Påslag och moms ingår inte.",
+    "open": "Öppna klimatdata",
+    "openReport": "Öppna klimatkalkylen"
+  },
+  "card": {
+    "title": "Klimatdata",
+    "factor": "Klimatfaktor A1–A3",
+    "factorPer": "kg\u00a0CO₂e per",
+    "factorPlaceholder": "t.ex. 0,12",
+    "conversion": "Omräkning från radens enhet",
+    "conversionNote": "Underlag för omräkningen, t.ex. densitet",
+    "conversionBuiltIn": "1\u00a0{{from}} = {{factor}}\u00a0{{to}} (inbyggd omräkning)",
+    "dataType": "Datatyp",
+    "source": "Källa",
+    "sourceVersion": "Version",
+    "sourceDate": "Datum för uppgiften",
+    "indicator": "Indikator",
+    "indicatorUnset": "Inte angiven",
+    "more": "Fler källuppgifter",
+    "sourceItemId": "Id i källan",
+    "sourceUrl": "Länk",
+    "note": "Notering",
+    "applied": "Tillagd {{date}}",
+    "remove": "Ta bort klimatdata",
+    "nextMissing": "Nästa rad utan faktor",
+    "noneMissing": "Alla rader som behöver en klimatfaktor har en.",
+    "coverage": "{{covered}} av {{applicable}} rader har klimatfaktor",
+    "rowsToFix": "Rader att komplettera ({{count}})",
+    "labour": "Arbete och maskiner ligger utanför A1–A3 och räknas inte.",
+    "barePost": "Posten har en kostnad men inga resursrader. Lägg till en resursrad för att kunna ange klimatfaktor.",
+    "undoLabel": "Ändra klimatdata"
+  },
+  "dataType": {
+    "generic": "Generisk",
+    "specific": "Specifik",
+    "own": "Egen"
+  },
+  "dataTypeHelp": {
+    "generic": "Genomsnittsvärde ur en databas.",
+    "specific": "Värde för en viss produkt, t.ex. ur en EPD.",
+    "own": "Eget antagande. Skriv i noteringen vad det bygger på."
+  },
+  "warn": {
+    "noSource": "Källa saknas. Faktorn räknas, men redovisas som ”källa saknas” i rapporten.",
+    "zeroNoNote": "Faktorn är 0. Skriv varför i noteringen, så att det framgår att det är ett medvetet antagande.",
+    "editedToOwn": "Värdet har ändrats för hand. Datatypen är därför satt till Egen."
+  },
+  "error": {
+    "unitMismatch": "Raden har enheten {{rowUnit}} men faktorn gäller per {{declaredUnit}}. Ange hur många {{declaredUnit}} en {{rowUnit}} motsvarar. Ingen omräkning antas.",
+    "staleConversion": "Omräkningen angavs för {{fromUnit}}, men raden har nu enheten {{rowUnit}}. Ange omräkningen på nytt.",
+    "previousConversion": "Tidigare: 1\u00a0{{fromUnit}} = {{factor}}\u00a0{{declaredUnit}}",
+    "invalidConversion": "Omräkningen måste vara ett tal större än 0.",
+    "invalidFactor": "Ange faktorn som ett tal.",
+    "generic": "Radens klimatvärde kan inte räknas. Kontrollera enhet, omräkning och faktor.",
+    "ambiguousNumber": "Talet kan läsas på två sätt. Skriv det utan tusentalsavgränsare och med {{decimal}} som decimaltecken.",
+    "invalidLink": "Ange en webbadress som börjar med http:// eller https://.",
+    "invalidDate": "Ange datumet som ÅÅÅÅ-MM-DD.",
+    "chooseUnit": "Välj vilken enhet faktorn gäller per. Radens enhet går inte att använda."
+  },
+  "summary": {
+    "label": "Klimat · A1–A3",
+    "coverage": "{{covered}} av {{applicable}} rader",
+    "perArea": "{{value}}\u00a0kg\u00a0CO₂e/m² {{area}}",
+    "empty": "Inga rader med klimatdata ännu",
+    "allVariants": "alla varianter",
+    "aria": "Klimat A1–A3: {{value}}. {{coverage}}. Öppna klimatkalkylen.",
+    "ariaPartial": "ofullständig summa"
+  },
+  "unit": {
+    "kg": "kg\u00a0CO₂e",
+    "t": "t\u00a0CO₂e",
+    "perM2": "kg\u00a0CO₂e/m²"
+  },
+  "ribbon": {
+    "toggle": "Klimat",
+    "toggleOn": "Klimat är på i den här kalkylen. Klicka för att stänga av; klimatdata på raderna finns kvar.",
+    "toggleOff": "Slå på klimat (kg\u00a0CO₂e, A1–A3) bredvid kostnaden i den här kalkylen",
+    "report": "Klimat",
+    "reportTitle": "Klimatkalkyl — faktorer, källor, täckning och antaganden"
+  },
+  "settings": {
+    "title": "Klimat",
+    "enable": "Räkna klimat i den här kalkylen",
+    "enableHelp": "Lägger till kolumner för CO₂e, klimatdata på resursrader och en klimatsumma. Kostnaderna påverkas inte.",
+    "area": "Yta för kg\u00a0CO₂e/m²",
+    "areaNone": "Ingen (visa inte per m²)",
+    "areaAuto": "Automatisk ({{name}})",
+    "areaAutoNone": "Automatisk (ingen BVO hittad)",
+    "areaOption": "{{name}} – {{value}}\u00a0m²",
+    "areaEmpty": "Det finns inget nyckeltal i m² med värde. Lägg till ett under Projektnyckeltal, till exempel BVO."
+  },
+  "report": {
+    "title": "Klimatkalkyl",
+    "variant": "variant {{name}}",
+    "active": "(aktiv)",
+    "scopeHeading": "Avgränsning",
+    "scope": "Det här är en klimatkalkyl för tidiga skeden. Den omfattar produktskedet A1–A3 för de resurser som har en klimatfaktor i kalkylen. Transporter, byggproduktion, drift och slutskede ingår inte, och inte heller arbete, maskiner, påslag eller moms. Rader utan klimatfaktor är inte medräknade och redovisas under ”Saknas och fel”. Resultatet är ett beräkningsunderlag. Det är inte en certifierad livscykelanalys (LCA) och inte en klimatdeklaration.",
+    "summary": "Sammanfattning",
+    "total": "Totalt A1–A3",
+    "coverage": "Täckning",
+    "coverageLine": "{{covered}} av {{applicable}} rader har klimatfaktor · {{missing}} saknas · {{errors}} med fel",
+    "perArea": "Per m² ({{area}}, {{value}}\u00a0m²)",
+    "cost": "Kalkyl exkl. moms",
+    "chapters": "Per kapitel",
+    "outsideChapters": "Rader utanför kapitel",
+    "variants": "Varianter",
+    "factors": "Faktorer och källor",
+    "assumptions": "Antaganden",
+    "gaps": "Saknas och fel",
+    "notCounted": "Inte medräknat",
+    "notCountedLine": "{{count}} rader med arbete och maskiner (utanför A1–A3), påslag, moms och avrundning.",
+    "mixedIndicators": "Faktorerna använder olika indikatorer ({{list}}). Summan blandar dem och bör läsas med försiktighet.",
+    "indicatorUnrecognised": "okänd indikator",
+    "col": {
+      "nr": "Nr",
+      "description": "Beskrivning",
+      "quantity": "Mängd",
+      "unit": "Enh",
+      "factor": "Faktor",
+      "per": "per",
+      "conversion": "Omräkning",
+      "kg": "kg\u00a0CO₂e",
+      "dataType": "Datatyp",
+      "source": "Källa, version, datum",
+      "note": "Notering",
+      "reason": "Orsak",
+      "code": "Kod",
+      "chapter": "Kapitel",
+      "cost": "Kostnad",
+      "variant": "Variant",
+      "coverage": "Täckning",
+      "perM2": "kg\u00a0CO₂e/m²",
+      "assumption": "Antagande",
+      "estimate": "Kalkyl exkl. moms"
+    },
+    "sourceMissing": "källa saknas",
+    "reason": {
+      "missing": "faktor saknas",
+      "barePost": "kostnad men inga resursrader",
+      "unit": "enheten kan inte räknas om",
+      "invalid": "klimatdata går inte att läsa",
+      "quantity": "radens mängd eller pris är inte ett tal",
+      "nonFinite": "resultatet är för stort för att visas",
+      "staleConversion": "omräkningen angavs för en annan enhet",
+      "stage": "faktor saknas för skedet"
+    },
+    "assumption": {
+      "own": "Eget värde",
+      "zero": "Faktor 0",
+      "conversion": "Omräkning {{from}} → {{to}}"
+    },
+    "copy": "Kopiera tabell",
+    "copied": "Kopierad",
+    "empty": "Ingen rad har klimatdata ännu. Markera en resursrad och fyll i Klimatdata i egenskapspanelen.",
+    "loading": "Läser in rapportspråket …",
+    "truncated": "Visar de första {{shown}} av {{total}} raderna. Utskrift och Kopiera tabell innehåller alla rader."
+  },
+  "scope": {
+    "short": "Klimatkalkyl för tidiga skeden, endast A1–A3. Inte en certifierad LCA och inte en klimatdeklaration."
+  },
+  "mobile": {
+    "summary": "Klimat A1–A3"
+  }
+}
