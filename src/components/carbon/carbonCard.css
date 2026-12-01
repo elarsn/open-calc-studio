@@ -34,7 +34,7 @@ a.carbon-card-link:focus-visible { outline: 2px solid var(--oa-focus); outline-o
 .carbon-card-done { font-size: var(--oa-size-label); align-self: center; }
 .carbon-card-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 /* At the narrowest panel a button may not be wider than the card: its text wraps instead. */
-.carbon-card-actions > .oa-button { max-width: 100%; white-space: normal; height: auto; min-height: 24px; text-align: center; }
+.carbon-card-actions > .oa-button { max-width: 100%; white-space: normal; height: auto; min-height: 24px; padding-block: 3px; text-align: center; }
 .carbon-card-error { padding: 6px 8px; border-inline-start: 3px solid var(--oa-error); background: var(--oa-error-tint); color: var(--oa-text); border-radius: var(--oa-radius-small); }
 .carbon-card-notice { padding: 6px 8px; border-inline-start: 3px solid var(--oa-warning); background: var(--oa-hover); border-radius: var(--oa-radius-small); }
 .carbon-card-list ul { margin: 6px 0 0; }
@@ -61,10 +61,10 @@ a.carbon-card-link:focus-visible { outline: 2px solid var(--oa-focus); outline-o
    and does not clip, so the line stays inside it. */
 .workspace-total.carbon-header-total > .carbon-header-detail {
   position: absolute; top: 100%; left: auto; right: 0; margin-top: 4px;
-  /* May extend left of the block, but at most 30% of the header's width (the header is a query
+  /* May extend left of the block, but at most 40% of the header's width (the header is a query
      container whenever the block is in it, see below), which keeps it clear of the project heading's
      status line; longer text is cut with "…" and is in full in the title. */
-  width: max-content; max-width: 30cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+  width: max-content; max-width: 40cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
 }
 /* The header yields room to the project title as it narrows (normal height; the low-window rules
    are below). The header is not a query container at normal height, so it is made one here, only
