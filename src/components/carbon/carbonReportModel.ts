@@ -300,7 +300,10 @@ function variantRows(data: CarbonVariantData[], f: CarbonReportFormatters): Carb
     active: v.active,
     cost: f.money(v.costExclVat),
     carbon: aggregateFigure(v.carbon.total),
-    coverage: f.t('summary.coverage', { covered: v.carbon.total.coverage.covered, applicable: v.carbon.total.coverage.applicable }),
+    // '' when nothing in the variant is applicable, as its kg cell.
+    coverage: v.carbon.total.coverage.applicable === 0
+      ? ''
+      : f.t('summary.coverage', { covered: v.carbon.total.coverage.covered, applicable: v.carbon.total.coverage.applicable }),
     perArea: perAreaFigure(v.carbon),
   }));
 }
@@ -389,8 +392,18 @@ export function buildCarbonReportModel(
   const { t } = f;
   const byId = new Map<string, CostItem>();
   for (const item of items) if (item && !byId.has(item.id)) byId.set(item.id, item);
-  const nr = (id: string) => str(byId.get(id)?.code);
+  // The rows as the grid shows them for this variant: recalculateItems (via
+  // variantCalculatedItems) assigns the hierarchical number `nr` ("21.01.01")
+  // that the grid's "No." column displays, and the totals of the variant.
+  const calculated = variantCalculatedItems(items as CostItem[], schedule);
+  const calculatedById = new Map<string, CostItem>();
+  for (const item of calculated) if (item && !calculatedById.has(item.id)) calculatedById.set(item.id, item);
+  /** The grid's row number (`nr`), the same the grid's "No." column shows; '' for text rows. */
+  const nr = (id: string) => str(calculatedById.get(id)?.nr ?? byId.get(id)?.nr);
   const description = (id: string) => str(byId.get(id)?.description);
+  /** "3 of 5 rows", or '' when nothing below is applicable (as its kg cell, which is empty then). */
+  const coverageText = (cov: { applicable: number; covered: number }) =>
+    (cov.applicable === 0 ? '' : t('summary.coverage', { covered: cov.covered, applicable: cov.applicable }));
 
   // Header facts.
   const activeId = str(result.activeBranchId);
@@ -419,9 +432,8 @@ export function buildCarbonReportModel(
     : null;
 
   // Chapters: the root containers, with their cost over the same variant.
-  const calculated = variantCalculatedItems(items as CostItem[], schedule);
   const costById = new Map<string, number>();
-  for (const item of calculated) if (!costById.has(item.id)) costById.set(item.id, item.total);
+  for (const [id, item] of calculatedById) costById.set(id, item.total);
   const chapters: CarbonReportChapterRow[] = [];
   // Root rows that are not containers (resource or text rows outside any chapter) are summed into one last row.
   const outside = { any: false, cost: 0, kg: 0, coverage: { applicable: 0, covered: 0, missing: 0, errors: 0 } };
@@ -443,11 +455,12 @@ export function buildCarbonReportModel(
     const cost = costById.get(row.id);
     chapters.push({
       id: row.id,
-      code: nr(row.id),
+      // The chapter's own code when it has one, else the grid's number.
+      code: str(byId.get(row.id)?.code).trim() || nr(row.id),
       name: description(row.id),
       cost: f.money(typeof cost === 'number' && Number.isFinite(cost) ? cost : 0),
       carbon: aggregateFigure(r),
-      coverage: t('summary.coverage', { covered: r.coverage.covered, applicable: r.coverage.applicable }),
+      coverage: coverageText(r.coverage),
     });
   }
   if (outside.any) {
@@ -465,7 +478,7 @@ export function buildCarbonReportModel(
       name: t('report.outsideChapters'),
       cost: f.money(outside.cost),
       carbon: aggregateFigure(agg),
-      coverage: t('summary.coverage', { covered: oc.covered, applicable: oc.applicable }),
+      coverage: coverageText(oc),
     });
   }
 
@@ -543,7 +556,10 @@ export function buildCarbonReportModel(
     emptyText: t('report.empty'),
     summary: {
       total: { ...totalFigure, unit: t(summaryText?.unitKey ?? 'unit.kg') },
-      coverageLine: t('report.coverageLine', { covered: c.covered, applicable: c.applicable, missing: c.missing, errors: c.errors }),
+      // No applicable row at all: the empty-state text instead of "0 of 0 rows".
+      coverageLine: c.applicable === 0
+        ? t('summary.empty')
+        : t('report.coverageLine', { covered: c.covered, applicable: c.applicable, missing: c.missing, errors: c.errors }),
       perArea,
       cost: f.money(estimateExclVat(items, schedule)),
     },

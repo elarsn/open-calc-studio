@@ -282,7 +282,7 @@ describe('carbon report dialog (feature on)', () => {
     expect(lines[0].split('\t')[0]).toBe('No.');
     expect(lines).toHaveLength(2);
     const cells = lines[1].split('\t');
-    expect(cells.slice(0, 2)).toEqual(['1.1', 'Steel']);
+    expect(cells.slice(0, 2)).toEqual(['1.01.01', 'Steel']); // the grid's No., not the empty/own code
     expect(cells[10]).toBe("'=1+1");
     expect(text(dialog()!.querySelector('.carbon-report-status'))).toBe('Copied');
   });
@@ -448,5 +448,35 @@ describe('integration round (dialog)', () => {
     const chapterKg = d.querySelector('[data-carbon-report="chapters"] tbody tr')!.children[3];
     expect(text(chapterKg)).toBe('error');
     expect(text(d)).not.toMatch(/∞|Infinity|NaN/);
+  });
+});
+
+describe('row numbers and empty coverage (dialog)', () => {
+  it('the No. column shows the grid number; a chapter with nothing applicable has an empty coverage cell', async () => {
+    setStore(true, { branchesEnabled: true, branches: branches.slice(0, 2), activeBranchId: 'main' }, gFixture());
+    await openDialog();
+    const d = dialog()!;
+    const chapterRow = (code: string) => [...d.querySelectorAll('[data-carbon-report="chapters"] tbody tr')].find((tr) => tr.firstElementChild!.textContent === code)!;
+    expect(chapterRow('N').children[4].innerHTML).toBe('');
+    expect(chapterRow('N').children[3].innerHTML).toBe('');
+    expect(text(chapterRow('M').children[4])).toBe('0 of 1 rows');
+    expect(text(d)).not.toContain('0 of 0');
+    expect([...d.querySelectorAll('[data-carbon-report="gaps"] tbody tr')].map((tr) => [text(tr.children[0]), text(tr.children[1])]))
+      .toEqual([['E.01.01', 'Panel'], ['M.01.01', 'Sealant']]);
+  });
+
+  it('an estimate with only labour: the summary shows the empty-state text, never "0 of 0"', async () => {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, ...p });
+    setStore(true, {}, recalculateItems([
+      row({ id: 'h', code: '1', rowType: 'chapter', description: 'Work' }),
+      row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'P', quantity: 1 }),
+      row({ id: 'r', parentId: 'p', depth: 2, unit: 'uur', quantity: 2, laborPrice: 30, resourceType: 'arbeid' }),
+    ]));
+    await openDialog();
+    const d = dialog()!;
+    expect(text(d.querySelectorAll('.carbon-report-table--summary td')[1])).toBe('No rows with carbon data yet');
+    expect(d.querySelector('[data-carbon-report="chapters"] tbody tr')!.children[4].innerHTML).toBe('');
+    expect(text(d)).not.toContain('0 of 0');
   });
 });

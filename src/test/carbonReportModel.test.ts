@@ -132,10 +132,10 @@ describe('carbon report model', () => {
   it('factors and sources: one line per covered row in tree order, "source missing" for an empty source', () => {
     const m = build(fixture(), schedule());
     expect(m.factors.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' ? nb(v) : v])))).toEqual([
-      { id: 'r1', nr: '10.1.1', description: 'Concrete', quantity: '14.00', unit: 'm³', factor: '0.12', per: 'kg', conversion: '1 m³ = 2,400 kg', kg: '4,032', dataType: 'Own value', source: 'source missing', sourceUrl: null, note: '' },
-      { id: 'r0', nr: '10.1.2', description: 'Reused bricks', quantity: '5.00', unit: 'kg', factor: '0', per: 'kg', conversion: '', kg: '0', dataType: 'Generic', source: 'Generic DB', sourceUrl: null, note: 'reused, no new production' },
-      { id: 'rb', nr: '10.1.3', description: 'Rebar', quantity: '2,000.00', unit: 'kg', factor: '500', per: 'ton', conversion: '1 kg = 0.001 ton', kg: '1,000', dataType: 'Product-specific', source: 'Steel EPD, v2, 2024-05-01', sourceUrl: 'https://example.org/epd', note: '' },
-      { id: 'r2', nr: '20.1.1', description: 'Steel sheet', quantity: '10.00', unit: 'kg', factor: '2', per: 'kg', conversion: '', kg: '20', dataType: 'Generic', source: 'Sheet EPD', sourceUrl: null, note: '' },
+      { id: 'r1', nr: '10.01.01', description: 'Concrete', quantity: '14.00', unit: 'm³', factor: '0.12', per: 'kg', conversion: '1 m³ = 2,400 kg', kg: '4,032', dataType: 'Own value', source: 'source missing', sourceUrl: null, note: '' },
+      { id: 'r0', nr: '10.01.02', description: 'Reused bricks', quantity: '5.00', unit: 'kg', factor: '0', per: 'kg', conversion: '', kg: '0', dataType: 'Generic', source: 'Generic DB', sourceUrl: null, note: 'reused, no new production' },
+      { id: 'rb', nr: '10.01.03', description: 'Rebar', quantity: '2,000.00', unit: 'kg', factor: '500', per: 'ton', conversion: '1 kg = 0.001 ton', kg: '1,000', dataType: 'Product-specific', source: 'Steel EPD, v2, 2024-05-01', sourceUrl: 'https://example.org/epd', note: '' },
+      { id: 'r2', nr: '20.01.01', description: 'Steel sheet', quantity: '10.00', unit: 'kg', factor: '2', per: 'kg', conversion: '', kg: '20', dataType: 'Generic', source: 'Sheet EPD', sourceUrl: null, note: '' },
     ]);
   });
 
@@ -151,9 +151,9 @@ describe('carbon report model', () => {
   it('missing and errors with reasons, in tree order; not counted = labour and equipment rows', () => {
     const m = build(fixture(), schedule());
     expect(m.gaps).toEqual([
-      { id: 'r3', nr: '20.1.2', description: 'Sealant', reason: 'no factor' },
-      { id: 'r4', nr: '20.1.3', description: 'Panels', reason: 'unit cannot be converted' },
-      { id: 'p3', nr: '20.2', description: 'Lump sum', reason: 'cost but no resource rows' },
+      { id: 'r3', nr: '20.01.02', description: 'Sealant', reason: 'no factor' },
+      { id: 'r4', nr: '20.01.03', description: 'Panels', reason: 'unit cannot be converted' },
+      { id: 'p3', nr: '20.02', description: 'Lump sum', reason: 'cost but no resource rows' },
     ]);
     expect(m.notCountedCount).toBe(2);
     expect(m.notCountedLine).toBe('2 labour and equipment rows (outside A1–A3), markups, VAT and rounding.');
@@ -278,10 +278,10 @@ describe('print HTML and copied table', () => {
     const lines = factorsTableTsv(m).split('\n').map((l) => l.split('\t'));
     expect(lines[0]).toEqual(['No.', 'Description', 'Quantity', 'Unit', 'Factor', 'per', 'Conversion', 'kg CO₂e', 'Data type', 'Source, version, date', 'Note']);
     const byNr = Object.fromEntries(lines.slice(1).map((l) => [l[0], l]));
-    expect(byNr['20.1.1'][10]).toBe(`'=HYPERLINK("http://x")`);
-    expect(byNr['10.1.3'][1]).toBe("'+cmd");
-    expect(byNr['10.1.3'][10]).toBe("'@SUM(A1)");
-    expect(byNr['10.1.2'][1]).toBe("'-2+3");
+    expect(byNr['20.01.01'][10]).toBe(`'=HYPERLINK("http://x")`);
+    expect(byNr['10.01.03'][1]).toBe("'+cmd");
+    expect(byNr['10.01.03'][10]).toBe("'@SUM(A1)");
+    expect(byNr['10.01.02'][1]).toBe("'-2+3");
     expect(lines).toHaveLength(5);
     expect(tsvCell('-0.5', true)).toBe('-0.5');
     expect(tsvCell('-0.5')).toBe("'-0.5");
@@ -323,7 +323,7 @@ describe('copy guard (formula injection)', () => {
     expect(tsvCell('-1,234', true)).toBe('-1,234');
     expect(tsvCell('-0.5', true)).toBe('-0.5');
     const items = fixture().map((i) => (i.id === 'r2' ? { ...i, carbon: { ...i.carbon!, factors: { 'A1-A3': -2 } } } : i));
-    const line = factorsTableTsv(build(items, schedule())).split('\n').find((l) => l.startsWith('20.1.1'))!.split('\t');
+    const line = factorsTableTsv(build(items, schedule())).split('\n').find((l) => l.startsWith('20.01.01'))!.split('\t');
     expect(line[4]).toBe('-2');
     expect(line[7]).toBe('-20');
   });
@@ -517,7 +517,7 @@ describe('integration round: texts, rows outside chapters, odd variant trees, ov
     expect(error.carbon).toEqual({ tag: 'error', value: '' });
     const labour = build(withRootRows([{ id: 'x4', quantity: 2, laborPrice: 10, resourceType: 'arbeid', unit: 'uur' }]), schedule()).chapters[2];
     expect(labour.carbon).toEqual({ tag: null, value: '' });
-    expect(nb(labour.coverage)).toBe('0 of 0 rows');
+    expect(labour.coverage).toBe(''); // nothing applicable: no "0 of 0 rows"
   });
 
   it('variant paths through every resolvable ancestor; only "main" is left out', () => {
@@ -576,5 +576,103 @@ describe('integration round: texts, rows outside chapters, odd variant trees, ov
     const chapterKg = tables.find((t) => t.querySelector('caption')?.textContent === 'By chapter')!.querySelector('tbody tr')!.children[3];
     expect(chapterKg.innerHTML).toBe('<span class="tag">error</span>');
     expect(doc.body.textContent).not.toMatch(/∞|Infinity|NaN/);
+  });
+});
+
+describe('row numbers as the grid shows them, and empty coverage when nothing is applicable', () => {
+  /** Two chapters (one with its own code, one without), nested posts, a text row; resource rows without codes. */
+  function numbered(): CostItem[] {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, resourceType: 'materiaal', unit: 'kg', ...p });
+    return recalculateItems([
+      row({ id: 'hA', code: '21', rowType: 'chapter', description: 'Shell' }),
+      row({ id: 'pA', parentId: 'hA', depth: 1, rowType: 'begrotingspost', description: 'Walls', quantity: 1 }),
+      row({ id: 'pAA', parentId: 'pA', depth: 2, rowType: 'begrotingspost', description: 'Inner walls', quantity: 1 }),
+      row({ id: 'rA1', parentId: 'pAA', depth: 3, description: 'Concrete C25/30, delivered', quantity: 2, carbon: assignment(3, 'kg', { source: 'S' }) }),
+      row({ id: 'rA2', parentId: 'pA', depth: 2, description: 'Sealant', quantity: 1 }),
+      row({ id: 'tA', parentId: 'pA', depth: 2, rowType: 'tekstregel', description: 'A note' }),
+      row({ id: 'rA3', parentId: 'pA', depth: 2, description: 'Own estimate', quantity: 1, carbon: assignment(4, 'kg', { dataType: 'own', source: 'Own' }) }),
+      row({ id: 'hB', rowType: 'chapter', description: 'Finishes' }),
+      row({ id: 'pB', parentId: 'hB', depth: 1, rowType: 'begrotingspost', description: 'Floors', quantity: 1 }),
+      row({ id: 'rB1', parentId: 'pB', depth: 2, description: 'Tiles', unit: 'm²', quantity: 1, carbon: assignment(5, 'kg') }),
+      row({ id: 'hL', code: '99', rowType: 'chapter', description: 'Labour only' }),
+      row({ id: 'pL', parentId: 'hL', depth: 1, rowType: 'begrotingspost', description: 'Work', quantity: 1 }),
+      row({ id: 'rL', parentId: 'pL', depth: 2, description: 'Fitter', unit: 'uur', quantity: 3, laborPrice: 40, resourceType: 'arbeid' }),
+    ]);
+  }
+
+  it('uses the grid\'s number (recalculateItems `nr`) in every table, the chapter code where the chapter has one', () => {
+    const items = numbered();
+    // What the grid's "No." column shows (GridCell: item.nr).
+    expect(Object.fromEntries(items.map((i) => [i.id, i.nr]))).toEqual({
+      hA: '21', pA: '21.01', pAA: '21.01.01', rA1: '21.01.01.01', rA2: '21.01.02', tA: '', rA3: '21.01.03',
+      hB: '02', pB: '02.01', rB1: '02.01.01', hL: '99', pL: '99.01', rL: '99.01.01',
+    });
+    const m = build(items, schedule());
+    expect(m.chapters.map((c) => [c.id, c.code])).toEqual([['hA', '21'], ['hB', '02'], ['hL', '99']]);
+    expect(m.factors.map((r) => [r.nr, r.description])).toEqual([['21.01.01.01', 'Concrete C25/30, delivered'], ['21.01.03', 'Own estimate']]);
+    expect(m.assumptions.map((a) => [a.nr, a.assumption])).toEqual([['21.01.03', 'Own value']]);
+    expect(m.gaps.map((g) => [g.nr, g.reason])).toEqual([['21.01.02', 'no factor'], ['02.01.01', 'unit cannot be converted']]);
+
+    const tsv = factorsTableTsv(m).split('\n').slice(1).map((l) => l.split('\t').slice(0, 2));
+    expect(tsv).toEqual([['21.01.01.01', 'Concrete C25/30, delivered'], ['21.01.03', 'Own estimate']]);
+    const doc = new DOMParser().parseFromString(buildCarbonReportHtml(m), 'text/html');
+    const firstCells = (caption: string) => [...[...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === caption)!
+      .querySelectorAll('tbody tr')].map((tr) => tr.children[0].textContent);
+    expect(firstCells('By chapter')).toEqual(['21', '02', '99']);
+    expect(firstCells('Factors and sources')).toEqual(['21.01.01.01', '21.01.03']);
+    expect(firstCells('Assumptions')).toEqual(['21.01.03']);
+    expect(firstCells('Missing and errors')).toEqual(['21.01.02', '02.01.01']);
+  });
+
+  it('under a variant the number is the variant\'s, as the grid shows it', () => {
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, resourceType: 'materiaal', unit: 'kg', ...p });
+    const items = recalculateItems([
+      row({ id: 'h', code: '1', rowType: 'chapter', description: 'C' }),
+      row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'P', quantity: 1 }),
+      row({ id: 'rB', parentId: 'p', depth: 2, description: 'Only in B', quantity: 1, branchId: 'B', carbon: assignment(1, 'kg', { source: 'S' }) }),
+      row({ id: 'rA', parentId: 'p', depth: 2, description: 'Only in A', quantity: 1, branchId: 'A', carbon: assignment(1, 'kg', { source: 'S' }) }),
+    ]);
+    expect(items.find((i) => i.id === 'rA')!.nr).toBe('1.01.02');
+    const sched = schedule({ branchesEnabled: true, branches: [{ id: 'main', name: 'main', parentId: null }, { id: 'A', name: 'A', parentId: 'main' }, { id: 'B', name: 'B', parentId: 'main' }], activeBranchId: 'A' });
+    expect(variantCalculatedItems(items, sched).find((i) => i.id === 'rA')!.nr).toBe('1.01.01');
+    expect(build(items, sched).factors.map((r) => r.nr)).toEqual(['1.01.01']);
+  });
+
+  it('nothing applicable: an empty coverage cell (chapter, rows outside chapters, variant) and the empty-state text in the summary', () => {
+    const m = build(numbered(), schedule());
+    expect(m.chapters.map((c) => [c.id, nb(c.coverage)])).toEqual([['hA', '2 of 3 rows'], ['hB', '0 of 1 rows'], ['hL', '']]);
+    expect(m.chapters[2].carbon).toEqual({ tag: null, value: '' });
+    const doc = new DOMParser().parseFromString(buildCarbonReportHtml(m), 'text/html');
+    const chapterRow = (code: string) => [...[...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === 'By chapter')!
+      .querySelectorAll('tbody tr')].find((tr) => tr.children[0].textContent === code)!;
+    expect(chapterRow('99').children[4].innerHTML).toBe('');
+    expect(chapterRow('99').children[3].innerHTML).toBe('');
+    expect(nb(chapterRow('21').children[4].textContent!)).toBe('2 of 3 rows');
+
+    // Only labour, at the root as well, in a variant with nothing applicable.
+    let order = 0;
+    const row = (p: Partial<CostItem> & { id: string }) => mkItem({ sortOrder: order++, ...p });
+    const labour = recalculateItems([
+      row({ id: 'h', code: '1', rowType: 'chapter', description: 'Work' }),
+      row({ id: 'p', parentId: 'h', depth: 1, rowType: 'begrotingspost', description: 'P', quantity: 1 }),
+      row({ id: 'r', parentId: 'p', depth: 2, unit: 'uur', quantity: 2, laborPrice: 30, resourceType: 'arbeid' }),
+      row({ id: 'x', unit: 'dgn', quantity: 1, materialPrice: 10, resourceType: 'materieel' }),
+    ]);
+    const sched = schedule({ branchesEnabled: true, branches: [{ id: 'main', name: 'main', parentId: null }], activeBranchId: 'main' });
+    const lm = build(labour, sched);
+    expect(lm.summary.coverageLine).toBe('No rows with carbon data yet');
+    expect(lm.chapters.map((c) => [c.id, c.coverage, c.carbon])).toEqual([
+      ['h', '', { tag: null, value: '' }],
+      [OUTSIDE_CHAPTERS_ID, '', { tag: null, value: '' }],
+    ]);
+    expect(lm.variants!.map((v) => [v.name, v.coverage, v.carbon])).toEqual([['main', '', { tag: null, value: '' }]]);
+    const ldoc = new DOMParser().parseFromString(buildCarbonReportHtml(lm), 'text/html');
+    const tables = [...ldoc.querySelectorAll('table')];
+    const summary = tables.find((t) => t.querySelector('caption')?.textContent === 'Summary')!;
+    expect(summary.querySelectorAll('td')[1].textContent).toBe('No rows with carbon data yet');
+    expect(ldoc.body.textContent).not.toContain('0 of 0');
+    expect(tables.find((t) => t.querySelector('caption')?.textContent === 'Variants')!.querySelector('tbody tr')!.children[3].innerHTML).toBe('');
   });
 });
