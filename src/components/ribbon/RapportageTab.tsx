@@ -28,6 +28,7 @@ import { useAppStore } from "../../state/appStore";
 import { outputCurrentReport } from "@/services/report/reportOutput";
 import { generateIfcCostFile } from "../../services/ifc/ifcCostGenerator";
 import type { ReportView } from "../../state/slices/uiSlice";
+import { CarbonReportRibbonButton } from "@/components/carbon/CarbonReportRibbonButton";
 
 const REPORT_VIEWS: { value: ReportView; labelKey: string; icon: string; titleKey: string }[] = [
   { value: 'werkbeschrijving', labelKey: 'rapportage.viewWerkbeschrijving', icon: reportWerkbeschrijvingIcon, titleKey: 'rapportage.viewWerkbeschrijvingTitle' },
@@ -91,6 +92,7 @@ export default function RapportageTab() {
               active={reportView === v.value}
             />
           ))}
+          <CarbonReportRibbonButton />
         </RibbonGroup>
 
         <RibbonGroup label={t('rapportage.display')}>
