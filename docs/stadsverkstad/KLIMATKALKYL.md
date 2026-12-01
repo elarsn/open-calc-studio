@@ -234,7 +234,7 @@ Detaljer: [Het .ifcCalc-bestandsformaat](../ifccalc-formaat.md#klimaatgegevens-c
 
 - **Ändringshistoriken per rad** visar inte klimatändringar. De går att ångra, men syns inte i radens historik.
 - **Utskrift och Kopiera tabell i skrivbordsappen** (Tauri) är inte provade. De är byggda på vägar som i dag används i webbversionen.
-- **Utseendet** är inte granskat från skärmbilder än.
+- **Utseendet** är granskat från skärmbilder en gång (skrivbords- och mobilbredd, ljust och mörkt tema, engelska och svenska). Rättningarna efter den granskningen är inte kontrollerade från nya skärmbilder än.
 - **Procentrader under variantfilter.** En procentrad i en post får sitt pris av kalkylatorn, och det sparade värdet kommer från beräkningen över alla varianter. Tar en aktiv variant bort de prissatta raderna i en post kan procentradens sparade pris vara inaktuellt. Postens eget pris ses då inte som gällande, och posten kan missas som "kostnad men inga resursrader". Att stänga det kräver en ny körning av hela kalkylatorn, vilket klimatmodulen inte gör.
 - **Prisavrundning.** I en kalkyl med avrundningsregel kan en underpost vars rader tar ut varandra exakt få ett avrundat belopp som inte är noll. Klimatmodulen räknar utan avrundning och kan då märka den överordnade posten som "kostnad men inga resursrader" i onödan. Felet går åt det försiktiga hållet: det överflaggar och döljer aldrig något.
 - **Bara A1–A3.** A4 och A5 kan finnas i data men räknas inte.
