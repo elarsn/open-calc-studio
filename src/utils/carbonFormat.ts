@@ -64,7 +64,7 @@ export interface CarbonSummaryText {
  * significant digits (`12,5` t CO₂e, `248` t CO₂e). The switch is made on the
  * rounded kg value, so 9 999,6 kg becomes `10` t, not `10 000` kg.
  * Values under 1 kg follow formatCarbonKg (never a false 0).
- * Join value and unit with a non-breaking space: `${value} ${t(unitKey)}`.
+ * Join value and unit with a non-breaking space: `${value}\u00a0${t(unitKey)}`.
  */
 export function formatCarbonSummary(kg: number): CarbonSummaryText {
   if (!Number.isFinite(kg)) return { value: NOT_A_NUMBER, unitKey: 'unit.kg' };
@@ -75,13 +75,29 @@ export function formatCarbonSummary(kg: number): CarbonSummaryText {
 }
 
 /**
- * A CO₂e factor: at most three significant digits, no trailing zeros;
- * exactly 0 is "0". Examples (sv): `0,12`, `2,4`, `315`, `2 400`.
+ * A CO₂e factor in the grid: below 1 000 (absolute) at most three significant
+ * digits, no trailing zeros; from 1 000 the whole number, never rounding away
+ * integer digits. Exactly 0 is "0".
+ * Examples (sv): `0,12`, `0,123`, `2,4`, `315`, `1 234`, `1 235` (1 234,6).
  */
 export function formatCarbonFactor(factor: number): string {
   if (!Number.isFinite(factor)) return NOT_A_NUMBER;
   if (isZero(factor)) return '0';
+  if (Math.abs(factor) >= 1000) return fmt({ maximumFractionDigits: 0 }, factor);
   return fmt({ maximumSignificantDigits: 3 }, factor);
+}
+
+/**
+ * A CO₂e factor at full precision, for the formula tooltip (so the
+ * multiplication shown reproduces the result): up to six significant digits,
+ * no trailing zeros; from 1 000 000 the whole number. Exactly 0 is "0".
+ * Examples (sv): `0,123456`, `1 234,56`, `2,4`.
+ */
+export function formatCarbonFactorPrecise(factor: number): string {
+  if (!Number.isFinite(factor)) return NOT_A_NUMBER;
+  if (isZero(factor)) return '0';
+  if (Math.abs(factor) >= 1_000_000) return fmt({ maximumFractionDigits: 0 }, factor);
+  return fmt({ maximumSignificantDigits: 6 }, factor);
 }
 
 /**

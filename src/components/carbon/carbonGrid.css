@@ -16,9 +16,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--oa-font-numbers);
-  font-variant-numeric: tabular-nums;
+  /* Font inherited from the cell, as for the amounts beside it: the number
+     font only where the view right-aligns (WorkspaceShell.css). */
 }
+
+/* A hidden column (0 px, is-hidden) keeps no focusable tag. */
+.grid-cell.is-hidden .carbon-cell,
+.grid-total-cell.is-hidden .carbon-cell { display: none; }
 
 /* Same geometry as the VAT badge in the description column. */
 .carbon-tag {
@@ -51,6 +55,9 @@
   outline: 2px solid var(--oa-focus);
   outline-offset: 1px;
 }
+/* A row without a card (rolled-up root text row): a plain label, nothing to click. */
+.carbon-tag--static { cursor: default; }
+.carbon-tag--static:hover { text-decoration: none; }
 
 /* Total row: the estimate's sum in bold, pushed to the right edge like the amount. */
 .carbon-total {

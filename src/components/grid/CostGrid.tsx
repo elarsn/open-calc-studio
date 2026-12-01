@@ -81,9 +81,9 @@ export const CostGrid: React.FC = () => {
   const columnWidths = useAppStore((s) => s.columnWidths);
 
   const branchesEnabled = useAppStore(s => s.schedule.branchesEnabled ?? false);
+  const carbonEnabled = useAppStore(s => isCarbonEnabled(s.schedule));
   // i18n.language in de deps: bij taalwissel opnieuw oplossen zodat
   // kolomlabels/-tooltips in de nieuwe taal doorsijpelen naar de rijen.
-  const carbonEnabled = useAppStore(s => isCarbonEnabled(s.schedule));
   const columns = useMemo(() => getColumnsForView(gridView, branchesEnabled, carbonEnabled), [gridView, branchesEnabled, carbonEnabled, i18n.language]);
   const changeTrackingSince = useAppStore(s => s.schedule.changeTrackingSince);
   const changeDisplayMode = useAppStore(s => s.schedule.changeDisplayMode ?? 'row');

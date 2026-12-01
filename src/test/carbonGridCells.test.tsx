@@ -7,6 +7,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { CostGrid } from '@/components/grid/CostGrid';
 import { getColumnsForView } from '@/components/grid/gridConstants';
 import { CarbonCellContent } from '@/components/carbon/CarbonCellContent';
+import { CarbonTotalCell } from '@/components/carbon/CarbonTotalCell';
+import { useCarbon } from '@/hooks/useCarbon';
+import type { CarbonResult } from '@/services/carbon/carbonCalculation';
 import { useCarbonUiStore } from '@/components/carbon/carbonUiStore';
 import { calculateCarbon } from '@/services/carbon/carbonCalculation';
 import { getGridCellDisplayValue } from '@/services/clipboard/excelClipboard';
@@ -79,7 +82,7 @@ function cell(id: string, key: string): HTMLElement {
   const wrappers = [...row.children].filter((el) => el.tagName === 'DIV' && !el.className) as HTMLElement[];
   return wrappers[colIndex(key)];
 }
-const text = (el: Element) => (el.textContent ?? '').replace(/[  ]/g, ' ');
+const text = (el: Element) => (el.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ');
 const tagOf = (el: Element) => el.querySelector<HTMLButtonElement>('button[data-carbon-tag]');
 
 async function renderGrid(enabled: boolean, items: CostItem[] = fixture()) {
@@ -117,7 +120,7 @@ describe('carbon cell content (feature on)', () => {
     expect(text(cell('r1', 'carbonFactor'))).toBe('0.12 /kg');
     expect(text(cell('r1', 'carbonTotal'))).toBe('4,032');
     expect(tagOf(cell('r1', 'carbonTotal'))).toBeNull();
-    const title = cell('r1', 'carbonTotal').querySelector('.carbon-cell')!.getAttribute('title')!.replace(/[  ]/g, ' ');
+    const title = cell('r1', 'carbonTotal').querySelector('.carbon-cell')!.getAttribute('title')!.replace(/[\u00a0\u202f]/g, ' ');
     expect(title).toBe('14.00 m³ × 2,400 kg/m³ × 0.12 kg CO₂e/kg = 4,032 kg CO₂e');
   });
 
@@ -392,5 +395,363 @@ describe('read-only columns leave the existing grid behaviour alone', () => {
     // Narrower than the minimum is clamped to minWidth (70).
     await act(async () => s().setColumnWidth(columns()[colIndex('carbonTotal')], 10));
     expect(s().columnWidths['st:carbonTotal']).toBe(70);
+  });
+});
+
+// ── Round 2 ──────────────────────────────────────────────────────────────
+
+/** Put items and carbon-relevant schedule fields in the store (no grid). */
+function setStore(items: CostItem[], schedule: Record<string, unknown> = {}) {
+  useAppStore.setState({
+    gridView: 'st', hiddenColumns: {},
+    schedule: { ...s().schedule, branchesEnabled: false, activeBranchId: null, branches: [], carbon: { enabled: true }, projectProperties: [], ...schedule },
+    items,
+  } as never);
+}
+
+/** Both carbon cells of one item, in a parent that never re-renders. */
+async function renderCells(item: CostItem) {
+  const Frozen = React.memo(() => (
+    <>
+      <div data-col="carbonFactor"><CarbonCellContent columnKey="carbonFactor" item={item} /></div>
+      <div data-col="carbonTotal"><CarbonCellContent columnKey="carbonTotal" item={item} /></div>
+    </>
+  ), () => true);
+  await act(async () => root.render(<Frozen />));
+}
+const col = (key: string) => node.querySelector<HTMLElement>(`[data-col="${key}"]`)!;
+
+let probeRenders = 0;
+let probeResult: CarbonResult | null = null;
+const Probe = React.memo(() => { probeRenders++; probeResult = useCarbon(); return null; }, () => true);
+async function renderProbe() {
+  probeRenders = 0; probeResult = null;
+  await act(async () => root.render(<Probe />));
+}
+
+describe('a. the shared result follows its inputs, and only its inputs', () => {
+  const variantItemsFixture = () => [
+    mkItem({ id: 'P', rowType: 'begrotingspost', description: 'Post', sortOrder: 0 }),
+    mkItem({ id: 'm', parentId: 'P', depth: 1, unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: carbon(1, 'kg'), sortOrder: 0 }),
+    mkItem({ id: 'a', parentId: 'P', depth: 1, unit: 'kg', quantity: 3, resourceType: 'materiaal', carbon: carbon(2, 'kg'), branchId: 'b1', sortOrder: 1 }),
+    mkItem({ id: 'b', parentId: 'P', depth: 1, unit: 'kg', quantity: 4, resourceType: 'materiaal', carbon: carbon(5, 'kg'), branchId: 'b2', sortOrder: 2 }),
+  ];
+  const branches = [{ id: 'b1', name: 'Option A', parentId: null }, { id: 'b2', name: 'Option B', parentId: null }];
+
+  it('switching the active variant gives the sum of that variant, one calculation per switch', async () => {
+    setStore(variantItemsFixture(), { branchesEnabled: true, branches, activeBranchId: 'b1' });
+    const post = s().items[0];
+    await renderCells(post);
+    expect(text(col('carbonTotal'))).toBe('16'); // 10 + 3 × 2
+    calc.mockClear();
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, activeBranchId: 'b2' } }));
+    expect(text(col('carbonTotal'))).toBe('30'); // 10 + 4 × 5
+    expect(calc).toHaveBeenCalledTimes(1);
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, activeBranchId: undefined } }));
+    expect(text(col('carbonTotal'))).toBe('36'); // "(all)": every row
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, activeBranchId: 'b1', branchesEnabled: false } }));
+    expect(text(col('carbonTotal'))).toBe('36'); // variants off: no filter
+    expect(calc).toHaveBeenCalledTimes(3);
+  });
+
+  it('carbon settings and project properties give a new result; the same inputs do not recalculate', async () => {
+    const bvo = { id: 'pp', name: 'BVO', unit: 'm²', value: 100 };
+    setStore(variantItemsFixture(), { projectProperties: [bvo] });
+    await renderProbe();
+    const first = probeResult!;
+    expect(first.referenceArea?.area).toBe(100);
+    expect(first.perArea).toEqual({ status: 'complete', kgCO2ePerM2: 0.36, area: first.referenceArea });
+
+    calc.mockClear();
+    // A new schedule object with the same inputs (e.g. a renamed project): same result, no calculation.
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, name: 'Renamed' } as never }));
+    await act(async () => useAppStore.setState({ activeRow: 3 } as never));
+    await act(async () => root.render(<><Probe /><Probe /></>));
+    expect(calc).not.toHaveBeenCalled();
+    expect(probeResult).toBe(first);
+
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, projectProperties: [{ ...bvo, value: 200 }] } as never }));
+    expect(calc).toHaveBeenCalledTimes(1);
+    expect(probeResult).not.toBe(first);
+    expect(probeResult!.referenceArea?.area).toBe(200);
+
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, carbon: { enabled: true, areaPropertyId: null } } }));
+    expect(calc).toHaveBeenCalledTimes(2);
+    expect(probeResult!.referenceArea).toBeNull();
+    expect(probeResult!.perArea).toBeNull();
+  });
+});
+
+describe('b. the total row in every state', () => {
+  const r = (p: Partial<CostItem> & { id: string }) => mkItem({ unit: 'kg', quantity: 10, resourceType: 'materiaal', ...p });
+  const cases: [string, CostItem[], string | null, string][] = [
+    ['missing', [r({ id: 'x' })], 'missing', 'missing'],
+    ['all rows in error', [r({ id: 'x', unit: 'm²', carbon: carbon(2, 'kg') })], 'error', 'error'],
+    ['complete', [r({ id: 'x', carbon: carbon(2, 'kg') }), r({ id: 'y', quantity: 3, carbon: carbon(1, 'kg') })], null, '23'],
+    ['explicit zero', [r({ id: 'x', carbon: carbon(0, 'kg') })], null, '0'],
+    ['not applicable', [r({ id: 'x', resourceType: 'arbeid', unit: 'uur' })], null, ''],
+    ['partial', [r({ id: 'x', carbon: carbon(2, 'kg') }), r({ id: 'y' })], 'partial', 'partial20'],
+  ];
+  for (const [name, items, tag, expected] of cases) {
+    it(name, async () => {
+      setStore(items);
+      await act(async () => root.render(<CarbonTotalCell />));
+      expect(text(node)).toBe(expected);
+      const button = tagOf(node);
+      if (tag === null) {
+        expect(button).toBeNull();
+      } else {
+        expect(button!.textContent).toBe(tag);
+        expect(button!.getAttribute('aria-label')).toMatch(/ Open carbon estimate$/);
+        expect(button!.getAttribute('title')).toMatch(/\nOpen carbon estimate$/);
+      }
+      if (tag === 'missing' || tag === 'error') expect(text(node)).not.toMatch(/\d/);
+      if (name === 'not applicable') expect(node.querySelector('.carbon-cell')).toBeNull();
+    });
+  }
+});
+
+describe('c. no digit for rows without a usable result', () => {
+  it('an excluded row (parent not in the estimate)', async () => {
+    const orphan = mkItem({ id: 'o', parentId: 'ghost', depth: 1, unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: carbon(2, 'kg') });
+    setStore([orphan]);
+    await renderCells(orphan);
+    expect(text(node)).toBe('');
+  });
+
+  it('a row unknown to the result map', async () => {
+    setStore([mkItem({ id: 'known', unit: 'kg', quantity: 1, resourceType: 'materiaal', carbon: carbon(2, 'kg') })]);
+    await renderCells(mkItem({ id: 'unknown', unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: carbon(2, 'kg') }));
+    expect(text(node)).toBe('');
+  });
+
+  it('a leaf whose requested stage has no factor (stage-missing)', async () => {
+    const item = mkItem({ id: 'sm', unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: { ...carbon(2, 'kg'), factors: { A4: 3 } } });
+    setStore([item]);
+    await renderCells(item);
+    expect(text(col('carbonFactor'))).toBe('');
+    expect(tagOf(col('carbonTotal'))!.textContent).toBe('missing');
+    expect(text(node)).not.toMatch(/\d/);
+  });
+
+  it('an invalid assignment', async () => {
+    const item = mkItem({ id: 'ia', unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: { ...carbon(2, 'kg'), declaredUnit: 'furlong' as never } });
+    setStore([item]);
+    await renderCells(item);
+    expect(text(col('carbonFactor'))).toBe('');
+    expect(tagOf(col('carbonTotal'))!.textContent).toBe('error');
+    expect(text(node)).not.toMatch(/\d/);
+  });
+});
+
+describe('d. feature off: no re-render on edits, no calculation', () => {
+  it('a component using useCarbon renders once and stays null while items are edited', async () => {
+    setStore(fixture(), { carbon: undefined });
+    await renderProbe();
+    expect(probeRenders).toBe(1);
+    expect(probeResult).toBeNull();
+    for (let i = 0; i < 3; i++) {
+      await act(async () => useAppStore.setState({ items: s().items.map((it) => (it.id === 'r3' ? { ...it, quantity: 20 + i } : it)) }));
+    }
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, activeBranchId: 'x', projectProperties: [] } }));
+    expect(probeRenders).toBe(1);
+    expect(calc).not.toHaveBeenCalled();
+    // Control: turning the feature on does reach the probe.
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, carbon: { enabled: true } } }));
+    expect(probeRenders).toBe(2);
+    expect(probeResult).not.toBeNull();
+  });
+});
+
+describe('e. keyboard on a focused tag', () => {
+  beforeEach(async () => { await renderGrid(true); });
+  const request = () => useCarbonUiStore.getState().cardFocusRequest;
+
+  for (const key of ['Enter', ' ']) {
+    it(`${key === ' ' ? 'Space' : key} requests the card for the tag's row, no editor, active cell unchanged`, async () => {
+      // The active cell is an editable description on ANOTHER row.
+      await act(async () => s().setActiveCell(rowIndex('r1'), colIndex('description'), 'r1'));
+      const tag = tagOf(cell('p2', 'carbonTotal'))!;
+      tag.focus();
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      await act(async () => { tag.dispatchEvent(event); });
+      expect(request()?.itemId).toBe('p2');
+      expect(event.defaultPrevented).toBe(true);
+      expect(s().isEditing).toBe(false);
+      expect(s().activeRow).toBe(rowIndex('r1'));
+      expect(s().activeCol).toBe(colIndex('description'));
+    });
+  }
+
+  it('control: the same key on the grid itself does open the editor of the active cell', async () => {
+    await act(async () => s().setActiveCell(rowIndex('r1'), colIndex('description'), 'r1'));
+    await act(async () => { node.querySelector('.cost-grid')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    expect(s().isEditing).toBe(true);
+  });
+});
+
+describe('f. round-2 rules', () => {
+  it('1+2: the cell shows the short factor, the tooltip the full one', async () => {
+    const a = mkItem({ id: 'fa', unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: carbon(0.123456, 'kg') });
+    setStore([a]);
+    await renderCells(a);
+    expect(text(col('carbonFactor'))).toBe('0.123');
+    expect(text(col('carbonTotal'))).toBe('1');
+    expect(col('carbonTotal').querySelector('.carbon-cell')!.getAttribute('title')).toBe('10.00\u00a0kg × 0.123456\u00a0kg\u00a0CO₂e/kg = 1\u00a0kg\u00a0CO₂e');
+  });
+
+  it('1: a factor from 1 000 keeps its integer digits', async () => {
+    const a = mkItem({ id: 'fb', unit: 'kg', quantity: 2, resourceType: 'materiaal', carbon: carbon(1234.6, 'kg') });
+    setStore([a]);
+    await renderCells(a);
+    expect(text(col('carbonFactor'))).toBe('1,235');
+    expect(col('carbonTotal').querySelector('.carbon-cell')!.getAttribute('title')).toBe('2.00\u00a0kg × 1,234.6\u00a0kg\u00a0CO₂e/kg = 2,469\u00a0kg\u00a0CO₂e');
+  });
+
+  it('5: "m2" and "m²" are the same unit for the calculation: no suffix, no conversion in the formula', async () => {
+    const a = mkItem({ id: 'u1', unit: 'm2' as never, quantity: 3, resourceType: 'materiaal', carbon: carbon(1, 'm²') });
+    setStore([a]);
+    await renderCells(a);
+    expect(text(col('carbonFactor'))).toBe('1');
+    const title = col('carbonTotal').querySelector('.carbon-cell')!.getAttribute('title')!;
+    expect(title).toBe('3.00\u00a0m2 × 1\u00a0kg\u00a0CO₂e/m² = 3\u00a0kg\u00a0CO₂e');
+  });
+
+  it('5: a built-in conversion (ton → kg) shows the suffix and the conversion', async () => {
+    const a = mkItem({ id: 'u2', unit: 'ton', quantity: 2, resourceType: 'materiaal', carbon: carbon(0.5, 'kg') });
+    setStore([a]);
+    await renderCells(a);
+    expect(text(col('carbonFactor'))).toBe('0.5 /kg');
+    expect(col('carbonTotal').querySelector('.carbon-cell')!.getAttribute('title'))
+      .toBe('2.00\u00a0ton × 1,000\u00a0kg/ton × 0.5\u00a0kg\u00a0CO₂e/kg = 1,000\u00a0kg\u00a0CO₂e');
+  });
+
+  it('6: no card request for a text row or a staart row', async () => {
+    const tekst = mkItem({ id: 't1', rowType: 'tekstregel', description: 'Note', sortOrder: 99 });
+    const staart = mkItem({ id: 'st1', rowType: 'staart_ak' as never, description: 'AK', sortOrder: 100 });
+    await renderGrid(true, [...fixture(), tekst, staart]);
+    await act(async () => s().setActiveCell(rowIndex('t1'), colIndex('carbonTotal'), 't1'));
+    await act(async () => { node.querySelector('.cost-grid')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await act(async () => { cell('t1', 'carbonFactor').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    useCarbonUiStore.getState().requestCardFocus('st1');
+    useCarbonUiStore.getState().requestCardFocus('no-such-row');
+    expect(useCarbonUiStore.getState().cardFocusRequest).toBeNull();
+    // A resource row, a post, a chapter and a UI-2 footer id do get one.
+    for (const [id, expected] of [['r1', 'r1'], ['p1', 'p1'], ['h1', 'h1'], ['footer:h2', 'h2']]) {
+      useCarbonUiStore.getState().requestCardFocus(id);
+      expect(useCarbonUiStore.getState().cardFocusRequest?.itemId).toBe(expected);
+    }
+  });
+
+  it('6: no card request from a hidden carbon column (Enter, F2, double click)', async () => {
+    await renderGrid(true);
+    await act(async () => s().setColumnHidden('st', 'carbonTotal', true));
+    await act(async () => s().setActiveCell(rowIndex('r3'), colIndex('carbonTotal'), 'r3'));
+    for (const key of ['Enter', 'F2']) {
+      await act(async () => { node.querySelector('.cost-grid')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    }
+    await act(async () => { cell('r3', 'carbonTotal').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(useCarbonUiStore.getState().cardFocusRequest).toBeNull();
+    expect(s().isEditing).toBe(false);
+    // The visible factor column next to it still works.
+    await act(async () => { cell('r3', 'carbonFactor').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(useCarbonUiStore.getState().cardFocusRequest?.itemId).toBe('r3');
+  });
+
+  it('7: a hidden carbon column keeps no tags (rows and total row)', async () => {
+    await renderGrid(true);
+    const ids = ['r3', 'r4', 'p2', 'p3', 'p4', 'p5', 'h2'];
+    expect(ids.every((id) => tagOf(cell(id, 'carbonTotal')))).toBe(true);
+    await act(async () => s().setColumnHidden('st', 'carbonTotal', true));
+    for (const id of ids) expect(cell(id, 'carbonTotal').querySelector('button, .carbon-cell')).toBeNull();
+    const totalCells = [...node.querySelectorAll('.grid-total-row .grid-total-cell')];
+    expect(totalCells[colIndex('carbonTotal')].querySelector('button, .carbon-cell')).toBeNull();
+    expect(node.querySelectorAll('button[data-carbon-tag]').length).toBe(0);
+  });
+});
+
+// ── Round 3 ──────────────────────────────────────────────────────────────
+
+describe('mouse and pointer-less clicks on a tag', () => {
+  beforeEach(async () => { await renderGrid(true); });
+  const request = () => useCarbonUiStore.getState().cardFocusRequest;
+
+  it('a mouse click (detail 1) requests the card AND selects the tag\'s cell', async () => {
+    await act(async () => s().setActiveCell(rowIndex('r1'), colIndex('description'), 'r1'));
+    const tag = tagOf(cell('p2', 'carbonTotal'))!;
+    await act(async () => { tag.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); });
+    expect(request()?.itemId).toBe('p2');
+    expect(s().activeRow).toBe(rowIndex('p2'));
+    expect(s().activeCol).toBe(colIndex('carbonTotal'));
+  });
+
+  it('a click without a pointer (detail 0) requests the card and leaves the active cell alone', async () => {
+    await act(async () => s().setActiveCell(rowIndex('r1'), colIndex('description'), 'r1'));
+    const tag = tagOf(cell('p2', 'carbonTotal'))!;
+    await act(async () => { tag.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })); });
+    expect(request()?.itemId).toBe('p2');
+    expect(s().activeRow).toBe(rowIndex('r1'));
+    expect(s().activeCol).toBe(colIndex('description'));
+  });
+});
+
+describe('cache key: branchesEnabled and the branch tree on their own', () => {
+  const items = () => [
+    mkItem({ id: 'P', rowType: 'begrotingspost', description: 'Post', sortOrder: 0 }),
+    mkItem({ id: 'm', parentId: 'P', depth: 1, unit: 'kg', quantity: 10, resourceType: 'materiaal', carbon: carbon(1, 'kg'), sortOrder: 0 }),
+    mkItem({ id: 'a', parentId: 'P', depth: 1, unit: 'kg', quantity: 3, resourceType: 'materiaal', carbon: carbon(2, 'kg'), branchId: 'b1', sortOrder: 1 }),
+    mkItem({ id: 'b', parentId: 'P', depth: 1, unit: 'kg', quantity: 4, resourceType: 'materiaal', carbon: carbon(5, 'kg'), branchId: 'b2', sortOrder: 2 }),
+  ];
+
+  it('toggling branchesEnabled alone (active variant fixed) gives a new, correct result', async () => {
+    setStore(items(), { branchesEnabled: true, activeBranchId: 'b1', branches: [{ id: 'b1', name: 'A', parentId: null }, { id: 'b2', name: 'B', parentId: null }] });
+    await renderCells(s().items[0]);
+    expect(text(col('carbonTotal'))).toBe('16');
+    calc.mockClear();
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, branchesEnabled: false } }));
+    expect(text(col('carbonTotal'))).toBe('36');
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, branchesEnabled: true } }));
+    expect(text(col('carbonTotal'))).toBe('16');
+    expect(calc).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-parenting a branch alone (same active variant) gives a new, correct result', async () => {
+    setStore(items(), { branchesEnabled: true, activeBranchId: 'b2', branches: [{ id: 'b1', name: 'A', parentId: null }, { id: 'b2', name: 'B', parentId: null }] });
+    await renderCells(s().items[0]);
+    expect(text(col('carbonTotal'))).toBe('30'); // main 10 + b2 20
+    calc.mockClear();
+    // b2 now derives from b1, so b1's rows are in the selection too.
+    await act(async () => useAppStore.setState({ schedule: { ...s().schedule, branches: [{ id: 'b1', name: 'A', parentId: null }, { id: 'b2', name: 'B', parentId: 'b1' }] } }));
+    expect(text(col('carbonTotal'))).toBe('36'); // 10 + 6 + 20
+    expect(calc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('rows with and without a card', () => {
+  it('a bewakingspost gets a card request', () => {
+    setStore([mkItem({ id: 'bw', rowType: 'bewakingspost', description: 'Monitored post' })]);
+    useCarbonUiStore.getState().requestCardFocus('bw');
+    expect(useCarbonUiStore.getState().cardFocusRequest?.itemId).toBe('bw');
+  });
+
+  it('a rolled-up root text row shows a plain framed word: no button, not focusable, no "open" in its name', async () => {
+    const tekst = mkItem({ id: 'T', rowType: 'tekstregel', description: 'Heading', sortOrder: 0 });
+    const child = mkItem({ id: 'c', parentId: 'T', depth: 1, unit: 'kg', quantity: 4, resourceType: 'materiaal', sortOrder: 0 });
+    setStore([tekst, child]);
+    await renderCells(tekst);
+    const word = col('carbonTotal').querySelector<HTMLElement>('[data-carbon-tag]')!;
+    expect(word).not.toBeNull();
+    expect(word.tagName).toBe('SPAN');
+    expect(word.textContent).toBe('missing');
+    expect(word.getAttribute('role')).toBe('note');
+    expect(word.tabIndex).toBe(-1);
+    expect(word.getAttribute('aria-label')).toBe('0 of 1 rows have a factor. 1 without a factor, 0 with an error.');
+    expect(word.getAttribute('aria-label')).not.toContain('Open');
+    expect(node.querySelector('button')).toBeNull();
+    await act(async () => { word.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    expect(useCarbonUiStore.getState().cardFocusRequest).toBeNull();
+    // Control: the resource row below it does get a real button.
+    await renderCells(child);
+    expect(tagOf(col('carbonTotal'))!.getAttribute('aria-label')).toMatch(/ Open carbon data$/);
   });
 });

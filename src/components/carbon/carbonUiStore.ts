@@ -22,7 +22,8 @@ export interface CarbonUiState {
   /**
    * Ask the carbon card to take focus for this row. Also opens the
    * properties panel when it is closed (the card lives in it). A 'footer:'
-   * id (the chapter footer row in UI-2) is mapped to its chapter.
+   * id (the chapter footer row in UI-2) is mapped to its chapter. Ignored for
+   * rows without a card (see carbonCardItemId).
    */
   requestCardFocus: (itemId: string) => void;
   /** Called by the card once it has handled the request. */
@@ -33,11 +34,31 @@ export interface CarbonUiState {
 
 let seq = 0;
 
+/** Row types that have a carbon card: resource rows, posts and chapters. */
+const CARD_ROW_TYPES: ReadonlySet<string> = new Set(['regel', 'begrotingspost', 'bewakingspost', 'chapter']);
+
+/** Whether a row of this type has a carbon card (resource row, post or chapter). */
+export function hasCarbonCard(rowType: string | null | undefined): boolean {
+  return !!rowType && CARD_ROW_TYPES.has(rowType);
+}
+
+/**
+ * The id whose carbon card a request for `itemId` should focus, or null when
+ * that row has no card (text, blank or staart row, or a row not in the
+ * estimate). A 'footer:' id (the chapter footer row in UI-2) maps to its chapter.
+ */
+export function carbonCardItemId(itemId: string | null | undefined): string | null {
+  if (!itemId) return null;
+  const id = itemId.startsWith('footer:') ? itemId.slice('footer:'.length) : itemId;
+  const item = useAppStore.getState().items.find((it) => it.id === id);
+  return item && hasCarbonCard(item.rowType) ? id : null;
+}
+
 export const useCarbonUiStore = create<CarbonUiState>()((set) => ({
   cardFocusRequest: null,
   reportOpen: false,
   requestCardFocus: (itemId) => {
-    const id = itemId.startsWith('footer:') ? itemId.slice('footer:'.length) : itemId;
+    const id = carbonCardItemId(itemId);
     if (!id) return;
     if (!useAppStore.getState().showPropertiesPanel) useAppStore.setState({ showPropertiesPanel: true });
     seq += 1;

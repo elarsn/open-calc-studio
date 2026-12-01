@@ -43,6 +43,9 @@ const SPEC_KEYS = [
   'mobile.summary',
 ];
 
+/** Keys added after the specification (package A round 2): the total-row tag opens the report. */
+const EXTRA_KEYS = ['cell.openReport'];
+
 const en = flatten(load('en'));
 const sv = flatten(load('sv'));
 const nl = flatten(load('nl'));
@@ -57,9 +60,9 @@ describe('carbon namespace', () => {
 
   it('every key of the specification exists, and nothing else', () => {
     expect(new Set(SPEC_KEYS).size).toBe(SPEC_KEYS.length);
-    expect(Object.keys(en).sort()).toEqual([...SPEC_KEYS].sort());
+    expect(Object.keys(en).sort()).toEqual([...SPEC_KEYS, ...EXTRA_KEYS].sort());
     for (const [lang, table] of [['en', en], ['sv', sv], ['nl', nl]] as const) {
-      for (const key of SPEC_KEYS) expect(table[key], `${lang}:${key}`).toMatch(/\S/);
+      for (const key of [...SPEC_KEYS, ...EXTRA_KEYS]) expect(table[key], `${lang}:${key}`).toMatch(/\S/);
     }
   });
 
@@ -76,8 +79,8 @@ describe('carbon namespace', () => {
         expect(value, key).not.toMatch(/kg CO₂e/); // a plain space would break the line
       }
     }
-    expect(en['unit.kg']).toBe('kg CO₂e');
-    expect(en['unit.t']).toBe('t CO₂e');
+    expect(en['unit.kg']).toBe('kg\u00a0CO₂e');
+    expect(en['unit.t']).toBe('t\u00a0CO₂e');
   });
 
   it('"LCA" and "climate declaration" only in the two negated scope texts', () => {

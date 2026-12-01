@@ -23,7 +23,8 @@
     "partial": "Incomplete sum: {{covered}} of {{applicable}} rows have a factor.",
     "partialBreakdown": "{{missing}} without a factor, {{errors}} with an error.",
     "grandTotal": "Sum A1–A3 of the resource rows. Markups and VAT are not included.",
-    "open": "Open carbon data"
+    "open": "Open carbon data",
+    "openReport": "Open carbon estimate"
   },
   "card": {
     "title": "Carbon data",

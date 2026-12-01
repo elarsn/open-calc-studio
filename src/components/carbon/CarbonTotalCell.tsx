@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { CarbonAggregate } from '@/services/carbon/carbonCalculation';
 import { useCarbon } from '@/hooks/useCarbon';
+import { useAppStore } from '@/state/appStore';
+import { isColumnHidden } from '@/components/grid/gridConstants';
 import { formatCarbonKg } from '@/utils/carbonFormat';
 import { CARBON_TOTAL_COLUMN } from './carbonColumns';
 import { CarbonValue, type CarbonCellView } from './CarbonCellContent';
@@ -37,9 +39,10 @@ export function carbonTotalView(total: CarbonAggregate, t: TFunction): CarbonCel
 export const CarbonTotalCell: React.FC = () => {
   const { t } = useTranslation('carbon');
   const result = useCarbon();
-  if (!result) return null;
+  const hidden = useAppStore((s) => isColumnHidden(s.hiddenColumns, s.gridView, CARBON_TOTAL_COLUMN));
+  if (!result || hidden) return null;
   const view = carbonTotalView(result.total, t);
-  return <CarbonValue view={view} className="carbon-total" onActivate={() => useCarbonUiStore.getState().openReport()} />;
+  return <CarbonValue view={view} className="carbon-total" actionKey="cell.openReport" onActivate={() => useCarbonUiStore.getState().openReport()} />;
 };
 
 /** The hook for the total row in CostGrid: the carbon total for the carbonTotal column, else null. */

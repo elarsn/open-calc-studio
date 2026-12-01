@@ -55,7 +55,7 @@ describe('carbon columns', () => {
     const [factor, total] = getCarbonColumns('wpcalc');
     expect(factor.label).toBe('CO₂e factor');
     expect(factor.abbr).toBe('kg/unit');
-    expect(total.label).toBe('kg CO₂e');
+    expect(total.label).toBe('kg\u00a0CO₂e');
     expect(total.abbr).toBe('A1–A3');
     expect(total.tooltip).toContain('PARTIAL');
   });

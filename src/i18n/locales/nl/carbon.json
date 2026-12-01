@@ -23,7 +23,8 @@
     "partial": "Onvolledige som: {{covered}} van {{applicable}} regels hebben een factor.",
     "partialBreakdown": "{{missing}} zonder factor, {{errors}} met een fout.",
     "grandTotal": "Som A1–A3 van de middelenregels. Staartkosten en btw tellen niet mee.",
-    "open": "CO₂-gegevens openen"
+    "open": "CO₂-gegevens openen",
+    "openReport": "CO₂-raming openen"
   },
   "card": {
     "title": "CO₂-gegevens",

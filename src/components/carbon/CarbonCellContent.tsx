@@ -16,10 +16,11 @@ import type { CarbonItemResult, CarbonCoverage, CarbonLeafResult, CarbonResult }
 import type { CarbonStage } from '@/types/carbonModel';
 import { useCarbon } from '@/hooks/useCarbon';
 import { useAppStore } from '@/state/appStore';
+import { isColumnHidden } from '@/components/grid/gridConstants';
 import { formatUnit } from '@/i18n/formatUnit';
-import { formatCarbonConversion, formatCarbonFactor, formatCarbonKg, formatCarbonQuantity } from '@/utils/carbonFormat';
+import { formatCarbonConversion, formatCarbonFactor, formatCarbonFactorPrecise, formatCarbonKg, formatCarbonQuantity } from '@/utils/carbonFormat';
 import { CARBON_FACTOR_COLUMN, isCarbonColumnKey, type CarbonColumnKey } from './carbonColumns';
-import { requestCarbonCardFocus } from './carbonUiStore';
+import { hasCarbonCard, requestCarbonCardFocus } from './carbonUiStore';
 import './carbonGrid.css';
 
 export type CarbonTagKind = 'missing' | 'partial' | 'error';
@@ -57,7 +58,16 @@ function factorSum(trace: CarbonLeafResult['trace'], stages: readonly CarbonStag
   return sum;
 }
 
-const sameUnit = (a: string | null, b: string | null) => (a ?? '').trim() === (b ?? '').trim();
+/**
+ * Whether the factor cell shows "/declared unit": decided by the calculation's
+ * route, not by comparing unit strings ('m2' and 'm²' are the same unit for
+ * the calculation). Without a route (a unit error) the units do differ.
+ */
+function declaredUnitDiffers(r: CarbonLeafResult): boolean {
+  const route = r.trace.conversion?.route;
+  if (route) return route !== 'none';
+  return r.status === 'error' && (r.error === 'unit-mismatch' || r.error === 'stale-conversion');
+}
 
 /** The calculation as a sentence: "14,00 m³ × 2 400 kg/m³ × 0,12 kg CO₂e/kg = 4 032 kg CO₂e". */
 function formula(r: CarbonLeafResult & { status: 'covered' }, stages: readonly CarbonStage[], t: TFunction): string {
@@ -68,7 +78,8 @@ function formula(r: CarbonLeafResult & { status: 'covered' }, stages: readonly C
     qty: formatCarbonQuantity(quantity),
     unit: formatUnit(rowUnit, t),
     declaredUnit: formatUnit(declaredUnit, t),
-    factor: formatCarbonFactor(factor),
+    // Full precision here, so the multiplication shown reproduces the result.
+    factor: formatCarbonFactorPrecise(factor),
     result: formatCarbonKg(r.kgCO2e),
   };
   if (!conversion || conversion.route === 'none') return t('cell.formula', params);
@@ -111,8 +122,8 @@ export function carbonCellView(
     if (r.kind !== 'leaf' || r.status === 'not-applicable') return EMPTY;
     const factor = factorSum(r.trace, stages);
     if (factor === null) return EMPTY;
-    const { rowUnit, declaredUnit } = r.trace;
-    const per = declaredUnit && !sameUnit(rowUnit, declaredUnit) ? ` /${formatUnit(declaredUnit, t)}` : '';
+    const { declaredUnit } = r.trace;
+    const per = declaredUnit && declaredUnitDiffers(r) ? `\u00a0/${formatUnit(declaredUnit, t)}` : '';
     return { tag: null, value: `${formatCarbonFactor(factor)}${per}`, title: r.status === 'covered' ? formula(r, stages, t) : '' };
   }
 
@@ -144,24 +155,53 @@ export function carbonCellView(
 
 interface TagProps {
   kind: CarbonTagKind;
-  /** Full sentence; becomes the accessible name together with "Open carbon data". */
+  /** Full sentence; becomes the accessible name together with the action text. */
   sentence: string;
   onActivate: () => void;
+  /** Key in the `carbon` namespace for the action text. Default 'cell.open' ("Open carbon data"). */
+  actionKey?: string;
+  /**
+   * False for a row without a carbon card (e.g. a rolled-up root text row):
+   * the word is then a plain framed label, not a button and not focusable,
+   * and its accessible name is the sentence without the action. Default true.
+   */
+  interactive?: boolean;
 }
 
-/** A framed state word ("missing", "partial", "error") that is a real button. */
-export const CarbonTag: React.FC<TagProps> = ({ kind, sentence, onActivate }) => {
+/** A framed state word ("missing", "partial", "error"); a real button unless `interactive` is false. */
+export const CarbonTag: React.FC<TagProps> = ({ kind, sentence, onActivate, actionKey = 'cell.open', interactive = true }) => {
   const { t } = useTranslation('carbon');
-  const open = t('cell.open');
+  const open = t(actionKey);
+  const className = `carbon-tag carbon-tag--${kind === 'error' ? 'error' : 'warning'}`;
+  if (!interactive) {
+    return (
+      <span className={`${className} carbon-tag--static`} data-carbon-tag={kind} role="note"
+        aria-label={sentence || undefined} title={sentence || undefined}>
+        {t(`tag.${kind}`)}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
-      className={`carbon-tag carbon-tag--${kind === 'error' ? 'error' : 'warning'}`}
+      className={className}
       data-carbon-tag={kind}
       aria-label={sentence ? `${sentence} ${open}` : open}
       title={sentence ? `${sentence}\n${open}` : open}
       onDoubleClick={(e) => e.stopPropagation()}
-      onClick={() => onActivate()}
+      // Enter and Space are handled here: bubbling to the grid would act on
+      // the ACTIVE cell (open its editor, or type a space into it).
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        onActivate();
+      }}
+      onKeyUp={(e) => { if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); } }}
+      // A mouse click (detail ≥ 1) bubbles, so the grid selects the tag's
+      // cell. A click without a pointer (detail 0: keyboard, script) does not
+      // move the active cell.
+      onClick={(e) => { if (e.detail === 0) e.stopPropagation(); onActivate(); }}
     >
       {t(`tag.${kind}`)}
     </button>
@@ -169,11 +209,11 @@ export const CarbonTag: React.FC<TagProps> = ({ kind, sentence, onActivate }) =>
 };
 
 /** Tag (if any) before the number, so digits keep lining up at the right edge. */
-export const CarbonValue: React.FC<{ view: CarbonCellView; onActivate: () => void; className?: string }> = ({ view, onActivate, className }) => {
+export const CarbonValue: React.FC<{ view: CarbonCellView; onActivate: () => void; className?: string; actionKey?: string; interactive?: boolean }> = ({ view, onActivate, className, actionKey, interactive }) => {
   if (!view.tag && !view.value) return null;
   return (
     <span className={`carbon-cell${className ? ` ${className}` : ''}`} title={view.title || undefined}>
-      {view.tag && <CarbonTag kind={view.tag} sentence={view.title} onActivate={onActivate} />}
+      {view.tag && <CarbonTag kind={view.tag} sentence={view.title} onActivate={onActivate} actionKey={actionKey} interactive={interactive} />}
       {view.value && <span className="carbon-cell-value">{view.value}</span>}
     </span>
   );
@@ -190,14 +230,18 @@ export const CarbonCellContent: React.FC<Props> = ({ columnKey, item, isChapterF
   const { t } = useTranslation('carbon');
   const result: CarbonResult | null = useCarbon();
   const gridView = useAppStore((s) => s.gridView);
+  // A hidden (0 px) column keeps no content, so no focusable tag either.
+  const hidden = useAppStore((s) => isColumnHidden(s.hiddenColumns, s.gridView, columnKey));
   const footer = !!isChapterFooter || item.id.startsWith(FOOTER_PREFIX);
   // UI-2: the chapter sum stands on the chapter's footer ("+") row; the chapter row itself is empty, as for amounts.
-  if (!result || (!footer && item.rowType === 'chapter' && gridView === 'wpcalc')) return null;
+  if (!result || hidden || (!footer && item.rowType === 'chapter' && gridView === 'wpcalc')) return null;
   const rowId = footer ? item.id.slice(FOOTER_PREFIX.length) : item.id;
   const r = result.items.get(rowId);
   if (footer && (columnKey === CARBON_FACTOR_COLUMN || r?.kind !== 'container')) return null;
   const view = carbonCellView(columnKey, r, result.stages, t, footer ? undefined : item);
-  return <CarbonValue view={view} onActivate={() => requestCarbonCardFocus(rowId)} />;
+  // A footer row stands for its chapter, which has a card.
+  const interactive = footer || hasCarbonCard(item.rowType);
+  return <CarbonValue view={view} interactive={interactive} onActivate={() => requestCarbonCardFocus(rowId)} />;
 };
 
 /**

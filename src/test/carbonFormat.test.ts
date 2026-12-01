@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setNumberLocale } from '@/utils/formatting';
 import {
   CARBON_TONNE_THRESHOLD_KG, formatCarbonConversion, formatCarbonFactor, formatCarbonKg,
-  formatCarbonPerArea, formatCarbonQuantity, formatCarbonSummary,
+  formatCarbonPerArea, formatCarbonQuantity, formatCarbonSummary, formatCarbonFactorPrecise,
 } from '@/utils/carbonFormat';
 
 /** Group separators differ per ICU build (U+00A0 or U+202F); compare with a plain space. */
-const plain = (s: string) => s.replace(/[  ]/g, ' ');
+const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 
 afterEach(() => setNumberLocale(null)); // back to the default (nl-NL), as in other tests
 
@@ -72,6 +72,30 @@ describe('carbonFormat, Swedish number locale', () => {
     expect(formatCarbonFactor(0.12345)).toBe('0,123');
     expect(plain(formatCarbonFactor(2400))).toBe('2 400');
     expect(formatCarbonFactor(0)).toBe('0');
+  });
+
+  it('factor from 1 000: the whole number, integer digits never rounded away', () => {
+    sv();
+    expect(plain(formatCarbonFactor(1234))).toBe('1 234');
+    expect(plain(formatCarbonFactor(1234.6))).toBe('1 235');
+    expect(plain(formatCarbonFactor(1000))).toBe('1 000');
+    expect(plain(formatCarbonFactor(-1234.4))).toBe('-1 234');
+    expect(formatCarbonFactor(999.4)).toBe('999');
+    expect(formatCarbonFactor(315.4)).toBe('315');
+    expect(plain(formatCarbonFactor(123456789))).toBe('123 456 789');
+  });
+
+  it('precise factor (formula tooltip): up to six significant digits, no trailing zeros', () => {
+    sv();
+    expect(formatCarbonFactorPrecise(0.123456)).toBe('0,123456');
+    expect(formatCarbonFactorPrecise(0.1234567)).toBe('0,123457');
+    expect(formatCarbonFactorPrecise(2.4)).toBe('2,4');
+    expect(plain(formatCarbonFactorPrecise(1234.56))).toBe('1 234,56');
+    expect(plain(formatCarbonFactorPrecise(2400))).toBe('2 400');
+    expect(plain(formatCarbonFactorPrecise(12345678))).toBe('12 345 678');
+    expect(formatCarbonFactorPrecise(0)).toBe('0');
+    expect(formatCarbonFactorPrecise(-0.5)).toBe('-0,5');
+    expect(formatCarbonFactorPrecise(NaN)).toBe('');
   });
 
   it('kg CO₂e/m²: one decimal under 100, else whole numbers', () => {

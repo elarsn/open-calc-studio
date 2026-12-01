@@ -23,7 +23,8 @@
     "partial": "Ofullständig summa: {{covered}} av {{applicable}} rader har klimatfaktor.",
     "partialBreakdown": "{{missing}} saknar faktor, {{errors}} har fel.",
     "grandTotal": "Summa A1–A3 för resursraderna. Påslag och moms ingår inte.",
-    "open": "Öppna klimatdata"
+    "open": "Öppna klimatdata",
+    "openReport": "Öppna klimatkalkylen"
   },
   "card": {
     "title": "Klimatdata",
