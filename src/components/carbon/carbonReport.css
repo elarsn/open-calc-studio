@@ -11,12 +11,22 @@
   overflow: auto;
 }
 
+/* Modal's .modal-body has no padding; this lines the content up with the
+   dialog title's 12 px inset. Wide tables still scroll sideways inside their
+   own .carbon-report-section, within this padding. */
 .carbon-report {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 12px 16px 16px;
+  min-width: 0;
+  box-sizing: border-box;
   font-size: 12px;
   color: var(--theme-text);
+}
+/* The loading line is the dialog's only content while the report language loads. */
+.carbon-report-dialog .modal-body > .carbon-report-notice[data-carbon-report="loading"] {
+  padding: 12px 16px 16px;
 }
 
 .carbon-report-toolbar {

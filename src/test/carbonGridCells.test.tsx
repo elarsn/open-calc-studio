@@ -392,9 +392,9 @@ describe('read-only columns leave the existing grid behaviour alone', () => {
     await act(async () => s().setColumnWidth(columns()[colIndex('carbonTotal')], 150));
     expect(s().columnWidths['st:carbonTotal']).toBe(150);
     expect(header().style.width).toBe('150px');
-    // Narrower than the minimum is clamped to minWidth (70).
+    // Narrower than the minimum is clamped to minWidth (76).
     await act(async () => s().setColumnWidth(columns()[colIndex('carbonTotal')], 10));
-    expect(s().columnWidths['st:carbonTotal']).toBe(70);
+    expect(s().columnWidths['st:carbonTotal']).toBe(76);
   });
 });
 

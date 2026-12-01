@@ -77,6 +77,11 @@ describe('carbon namespace', () => {
     }
   });
 
+  it('the Swedish scope text quotes "Saknas och fel" with ” like the rest of the file', () => {
+    expect(sv['report.scope']).toContain('redovisas under ”Saknas och fel”.');
+    expect(sv['report.scope']).not.toContain('"');
+  });
+
   it('the integration-round texts', () => {
     expect(en['report.col.kg']).toBe('kg CO₂e');
     expect(sv['report.col.perM2']).toBe('kg CO₂e/m²');

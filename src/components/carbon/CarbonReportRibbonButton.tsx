@@ -6,8 +6,14 @@ import RibbonButton from '@/components/ribbon/RibbonButton';
 import { useCarbonEnabled } from '@/hooks/useCarbon';
 import { useCarbonUiStore } from './carbonUiStore';
 
-/** Three circles in a row, the middle one largest (O–C–O), in the line style of the other ribbon icons. */
-const carbonReportIcon = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="4.5" cy="12" r="2.5" stroke-width="2"/><circle cx="12" cy="12" r="4" stroke-width="2"/><circle cx="19.5" cy="12" r="2.5" stroke-width="2"/></svg>`;
+/**
+ * A report document (the same 16 × 18 rounded sheet, stroke 2, as the other
+ * report icons of the Reporting group in ribbon/icons.ts) with three circles
+ * in a row inside it, the middle one largest (O–C–O). The sheet's inner edge
+ * is x 5–19; the circles (stroke 1.25) leave about 0.5 between each other and
+ * the sheet, so they never touch at ribbon size.
+ */
+const carbonReportIcon = `<svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke-width="2"/><circle cx="7.25" cy="12" r="1.1" stroke-width="1.25"/><circle cx="12" cy="12" r="1.9" stroke-width="1.25"/><circle cx="16.75" cy="12" r="1.1" stroke-width="1.25"/></svg>`;
 
 export function CarbonReportRibbonButton() {
   const enabled = useCarbonEnabled();

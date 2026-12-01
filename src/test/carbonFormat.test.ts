@@ -51,13 +51,28 @@ describe('carbonFormat, Swedish number locale', () => {
     expect(formatCarbonSummary(0.3).value).toBe('0,3');
   });
 
-  it('summary from 10 000 kg: tonnes with three significant digits', () => {
+  it('summary from 10 000 kg: tonnes, three significant digits below 1 000 t', () => {
     sv();
     expect(CARBON_TONNE_THRESHOLD_KG).toBe(10000);
     expect(formatCarbonSummary(10000)).toEqual({ value: '10', unitKey: 'unit.t' });
     expect(formatCarbonSummary(12480)).toEqual({ value: '12,5', unitKey: 'unit.t' });
     expect(formatCarbonSummary(248000)).toEqual({ value: '248', unitKey: 'unit.t' });
-    expect(plain(formatCarbonSummary(1234567).value)).toBe('1 230');
+    expect(formatCarbonSummary(999_400)).toEqual({ value: '999', unitKey: 'unit.t' });
+  });
+
+  it('summary from 1 000 t: whole tonnes, integer digits never rounded away', () => {
+    sv();
+    expect(plain(formatCarbonSummary(999_600).value)).toBe('1 000');
+    expect(plain(formatCarbonSummary(1_000_000).value)).toBe('1 000');
+    expect(plain(formatCarbonSummary(1_128_400).value)).toBe('1 128');
+    expect(plain(formatCarbonSummary(1_234_567).value)).toBe('1 235');
+    expect(plain(formatCarbonSummary(12_345_600).value)).toBe('12 346');
+    expect(plain(formatCarbonSummary(-1_128_400).value)).toBe('-1 128');
+    expect(formatCarbonSummary(12_345_600).unitKey).toBe('unit.t');
+    setNumberLocale('en');
+    expect(formatCarbonSummary(1_128_400).value).toBe('1,128');
+    expect(formatCarbonSummary(999_400).value).toBe('999');
+    sv();
     // The switch is on the rounded kg value.
     expect(formatCarbonSummary(9999.4).unitKey).toBe('unit.kg');
     expect(formatCarbonSummary(9999.6)).toEqual({ value: '10', unitKey: 'unit.t' });

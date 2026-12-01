@@ -26,15 +26,25 @@ function figure(fig: CarbonReportFigure, model: CarbonReportModel, unit = ''): s
   return tag && value ? `${tag} ${value}` : `${tag}${value}`;
 }
 
-function table(caption: string, head: Array<[string, boolean]>, rows: string[][]): string {
-  const th = head.map(([label, num]) => `<th scope="col"${num ? ' class="num"' : ''}>${esc(label)}</th>`).join('');
-  const body = rows.map((cells) => `<tr>${cells.map((cell, i) => `<td${head[i]?.[1] ? ' class="num"' : ''}>${cell}</td>`).join('')}</tr>`).join('');
+/**
+ * How a print column is laid out: 'num' right-aligned and never wrapped;
+ * 'tight' (numbers, units, short words) as narrow as its content; 'wide'
+ * (description, source) takes the remaining width and wraps at word
+ * boundaries; '' an ordinary wrapping column.
+ */
+type ColKind = 'num' | 'tight' | 'wide' | '';
+
+const colClass = (kind: ColKind | undefined) => (kind ? ` class="${kind}"` : '');
+
+function table(caption: string, head: Array<[string, ColKind]>, rows: string[][]): string {
+  const th = head.map(([label, kind]) => `<th scope="col"${colClass(kind)}>${esc(label)}</th>`).join('');
+  const body = rows.map((cells) => `<tr>${cells.map((cell, i) => `<td${colClass(head[i]?.[1])}>${cell}</td>`).join('')}</tr>`).join('');
   return `<table><caption>${esc(caption)}</caption><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function sourceCell(text: string, url: string | null): string {
   const safe = safeHttpUrl(url);
-  return safe ? `${esc(text)} <a href="${esc(safe)}">${esc(safe)}</a>` : esc(text);
+  return safe ? `${esc(text)} <a class="url" href="${esc(safe)}">${esc(safe)}</a>` : esc(text);
 }
 
 /** The printable HTML document. */
@@ -58,13 +68,13 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
   if (model.mixedIndicatorNotice) parts.push(`<p class="notice">${esc(model.mixedIndicatorNotice)}</p>`);
 
   parts.push(`<h2>2 ${esc(l.chapters)}</h2>`);
-  parts.push(table(l.chapters, [[l.col.code, false], [l.col.chapter, false], [l.col.cost, true], [l.col.kg, true], [l.col.coverage, false]],
+  parts.push(table(l.chapters, [[l.col.code, 'tight'], [l.col.chapter, 'wide'], [l.col.cost, 'num'], [l.col.kg, 'num'], [l.col.coverage, '']],
     model.chapters.map((c) => [esc(c.code), esc(c.name), esc(c.cost), figure(c.carbon, model), esc(c.coverage)])));
 
   let n = 3;
   if (model.variants) {
     parts.push(`<h2>${n++} ${esc(l.variants)}</h2>`);
-    parts.push(table(l.variants, [[l.col.variant, false], [l.col.estimate, true], [l.col.kg, true], [l.col.coverage, false], [l.col.perArea, true]],
+    parts.push(table(l.variants, [[l.col.variant, 'wide'], [l.col.estimate, 'num'], [l.col.kg, 'num'], [l.col.coverage, ''], [l.col.perArea, 'num']],
       model.variants.map((v) => [
         v.active ? `<strong>${esc(v.name)} ${esc(l.active)}</strong>` : esc(v.name),
         esc(v.cost), figure(v.carbon, model), esc(v.coverage), figure(v.perArea, model),
@@ -73,19 +83,19 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
 
   parts.push(`<h2>${n++} ${esc(l.factors)}</h2>`);
   parts.push(table(l.factors, [
-    [l.col.nr, false], [l.col.description, false], [l.col.quantity, true], [l.col.unit, false], [l.col.factor, true], [l.col.per, false],
-    [l.col.conversion, false], [l.col.kg, true], [l.col.dataType, false], [l.col.source, false], [l.col.note, false],
+    [l.col.nr, 'tight'], [l.col.description, 'wide'], [l.col.quantity, 'num'], [l.col.unit, 'tight'], [l.col.factor, 'num'], [l.col.per, 'tight'],
+    [l.col.conversion, ''], [l.col.kg, 'num'], [l.col.dataType, 'tight'], [l.col.source, 'wide'], [l.col.note, ''],
   ], model.factors.map((r) => [
     esc(r.nr), esc(r.description), esc(r.quantity), esc(r.unit), esc(r.factor), esc(r.per), esc(r.conversion), esc(r.kg),
     esc(r.dataType), sourceCell(r.source, r.sourceUrl), esc(r.note),
   ])));
 
   parts.push(`<h2>${n++} ${esc(l.assumptions)}</h2>`);
-  parts.push(table(l.assumptions, [[l.col.nr, false], [l.col.description, false], [l.col.assumption, false], [l.col.note, false]],
+  parts.push(table(l.assumptions, [[l.col.nr, 'tight'], [l.col.description, 'wide'], [l.col.assumption, ''], [l.col.note, 'wide']],
     model.assumptions.map((a) => [esc(a.nr), esc(a.description), esc(a.assumption), esc(a.basis)])));
 
   parts.push(`<h2>${n++} ${esc(l.gaps)}</h2>`);
-  parts.push(table(l.gaps, [[l.col.nr, false], [l.col.description, false], [l.col.reason, false]],
+  parts.push(table(l.gaps, [[l.col.nr, 'tight'], [l.col.description, 'wide'], [l.col.reason, '']],
     model.gaps.map((g) => [esc(g.nr), esc(g.description), esc(g.reason)])));
 
   parts.push(`<h2>${n++} ${esc(l.notCounted)}</h2><p>${esc(model.notCountedLine)}</p>`);
@@ -101,11 +111,16 @@ export function buildCarbonReportHtml(model: CarbonReportModel, lang = 'en'): st
     .carbon-print caption { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
     .carbon-print th, .carbon-print td { border-bottom: 1px solid #999; padding: 2pt 4pt; text-align: left; vertical-align: top; }
     .carbon-print tr { page-break-inside: avoid; }
-    .carbon-print .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .carbon-print .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
+    .carbon-print .tight { white-space: nowrap; width: 1%; }
+    .carbon-print .wide { width: 30%; overflow-wrap: normal; word-break: normal; }
     .carbon-print table.summary { width: auto; }
     .carbon-print .tag { border: 1px solid #000; padding: 0 3pt; font-size: 7pt; text-transform: uppercase; font-weight: 600; }
-    .carbon-print a { color: inherit; word-break: break-all; }
-    @page { margin: 12mm; }`;
+    .carbon-print a { color: inherit; }
+    /* Only a URL may break anywhere: it has no word boundaries. */
+    .carbon-print a.url { overflow-wrap: anywhere; }
+    /* The factors table has eleven columns: print this document in landscape. */
+    @page { size: A4 landscape; margin: 12mm; }`;
 
   return `<!DOCTYPE html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${esc(model.title)}</title>`
     + `<style>${printFontCss()}${css}</style></head><body><div class="carbon-print">${parts.join('\n')}</div></body></html>`;

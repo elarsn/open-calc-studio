@@ -51,9 +51,11 @@
   border-color: var(--oa-error);
 }
 .carbon-tag:hover { text-decoration: underline; }
+/* The ring is drawn inside the tag: the grid cell's overflow: hidden would
+   clip an outline drawn outside it. */
 .carbon-tag:focus-visible {
   outline: 2px solid var(--oa-focus);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 /* A row without a card (rolled-up root text row): a plain label, nothing to click. */
 .carbon-tag--static { cursor: default; }

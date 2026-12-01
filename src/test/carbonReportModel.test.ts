@@ -262,7 +262,7 @@ describe('print HTML and copied table', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;src&quot;');
     expect(html).not.toContain('<img');
     expect(html).not.toMatch(/href="javascript/i);
-    expect(html).toContain('<a href="https://example.org/epd">');
+    expect(html).toContain('<a class="url" href="https://example.org/epd">');
     expect(html).toContain(m.scope);
     const doc = new DOMParser().parseFromString(html, 'text/html');
     expect(doc.querySelectorAll('script')).toHaveLength(0);
@@ -351,7 +351,7 @@ describe('print HTML escaping (attribute contexts)', () => {
     expect(doc.documentElement.getAttribute('lang')).toBe('sv" onload="alert(1)');
     const links = [...doc.querySelectorAll('a')];
     expect(links).toHaveLength(1);
-    expect(links[0].getAttributeNames()).toEqual(['href']);
+    expect(links[0].getAttributeNames()).toEqual(['class', 'href']);
     expect(links[0].getAttribute('href')).toBe('https://example.org/a"onmouseover="alert(1)');
     expect(doc.querySelectorAll('[onmouseover], [onload], script')).toHaveLength(0);
   });
@@ -674,5 +674,24 @@ describe('row numbers as the grid shows them, and empty coverage when nothing is
     expect(summary.querySelectorAll('td')[1].textContent).toBe('No rows with carbon data yet');
     expect(ldoc.body.textContent).not.toContain('0 of 0');
     expect(tables.find((t) => t.querySelector('caption')?.textContent === 'Variants')!.querySelector('tbody tr')!.children[3].innerHTML).toBe('');
+  });
+});
+
+describe('print layout (design review)', () => {
+  it('prints in landscape; numeric columns never wrap, description and source take the width, only the URL may break anywhere', () => {
+    const html = buildCarbonReportHtml(build(fixture(), schedule()));
+    expect(html).toContain('@page { size: A4 landscape; margin: 12mm; }');
+    expect(html).toContain('.carbon-print a.url { overflow-wrap: anywhere; }');
+    expect(html).toContain('.carbon-print .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }');
+    expect(html).toContain('.carbon-print .wide { width: 30%; overflow-wrap: normal; word-break: normal; }');
+    expect(html).not.toContain('break-all');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const factors = [...doc.querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent === 'Factors and sources')!;
+    const classes = (sel: string) => [...factors.querySelectorAll(sel)].map((c) => c.className);
+    const expected = ['tight', 'wide', 'num', 'tight', 'num', 'tight', '', 'num', 'tight', 'wide', ''];
+    expect(classes('thead th')).toEqual(expected);
+    for (const tr of factors.querySelectorAll('tbody tr')) expect([...tr.children].map((c) => c.className)).toEqual(expected);
+    // The URL is the only element with the anywhere-break class.
+    expect([...doc.querySelectorAll('.url')].map((a) => a.getAttribute('href'))).toEqual(['https://example.org/epd']);
   });
 });

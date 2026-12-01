@@ -21,6 +21,8 @@ const box: React.CSSProperties = {
   marginBottom: 12,
   display: 'grid',
   gap: 8,
+  // The box sits outside the dialog's 12 px wrapper; match ProjectInfoSettings.
+  fontSize: 12,
 };
 
 export function CarbonSettingsSection() {
@@ -56,7 +58,7 @@ export function CarbonSettingsSection() {
         ) : (
           <select
             id={`${uid}-area`}
-            className="oa-field"
+            className="prop-input"
             value={value}
             disabled={!on}
             onChange={(e) => {

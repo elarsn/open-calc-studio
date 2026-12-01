@@ -118,7 +118,7 @@
     "variant": "variant {{name}}",
     "active": "(aktiv)",
     "scopeHeading": "Avgränsning",
-    "scope": "Det här är en klimatkalkyl för tidiga skeden. Den omfattar produktskedet A1–A3 för de resurser som har en klimatfaktor i kalkylen. Transporter, byggproduktion, drift och slutskede ingår inte, och inte heller arbete, maskiner, påslag eller moms. Rader utan klimatfaktor är inte medräknade och redovisas under \"Saknas och fel\". Resultatet är ett beräkningsunderlag. Det är inte en certifierad livscykelanalys (LCA) och inte en klimatdeklaration.",
+    "scope": "Det här är en klimatkalkyl för tidiga skeden. Den omfattar produktskedet A1–A3 för de resurser som har en klimatfaktor i kalkylen. Transporter, byggproduktion, drift och slutskede ingår inte, och inte heller arbete, maskiner, påslag eller moms. Rader utan klimatfaktor är inte medräknade och redovisas under ”Saknas och fel”. Resultatet är ett beräkningsunderlag. Det är inte en certifierad livscykelanalys (LCA) och inte en klimatdeklaration.",
     "summary": "Sammanfattning",
     "total": "Totalt A1–A3",
     "coverage": "Täckning",

@@ -359,8 +359,11 @@ describe('read-only variants and rows without a card', () => {
     await renderCard('p1');
     expect(node.querySelector('input, select, textarea')).toBeNull();
     expect(norm(node.textContent)).toContain('2 of 5 rows have a factor');
-    expect([...node.querySelectorAll('.oa-chip')].map((c) => c.textContent)).toContain('partial');
+    // One "partial" marker only: the tag on the number, no duplicate chip (the stage chip stays).
+    expect([...node.querySelectorAll('.oa-chip')].map((c) => c.textContent)).toEqual(['A1–A3']);
     expect(norm(node.querySelector('.carbon-card-value')!.textContent)).toBe('partial1,820 kg CO₂e');
+    expect(node.querySelectorAll('.carbon-card-value .carbon-tag')).toHaveLength(1);
+    expect((norm(node.querySelector('.carbon-card')!.textContent).match(/partial/g) ?? [])).toHaveLength(1);
     expect(norm(node.querySelector('summary')!.textContent)).toBe('Rows to complete (3)');
     const jumps = [...node.querySelectorAll<HTMLButtonElement>('.carbon-card-jump')].map((b) => norm(b.textContent));
     expect(jumps).toEqual(['missingConcrete', 'missingPercent row', 'errorScreed']);
@@ -433,13 +436,37 @@ describe('next row without a factor', () => {
     expect(s().activeItemId).toBe('r1');
   });
 
-  it('none left: notice', async () => {
+  it('nothing missing anywhere: the button is disabled and described by the "every row" sentence (P4)', async () => {
     const items = fixture().filter((i) => ['h1', 'p1', 'r2'].includes(i.id));
     load(items);
+    for (const id of ['r2', 'p1', 'h1']) {
+      useAppStore.setState({ activeItemId: id } as never);
+      await act(async () => root.render(<PropertiesPanel />));
+      const btn = button('Next row without a factor');
+      expect(btn.disabled).toBe(true);
+      const description = document.getElementById(btn.getAttribute('aria-describedby')!);
+      expect(description!.textContent).toBe('Every row that needs a factor has one.');
+    }
+    // A focus request on a read-only card with a disabled button lands on the card itself.
+    await act(async () => requestCarbonCardFocus('h1'));
+    expect(document.activeElement).toBe(node.querySelector('.carbon-card'));
+  });
+
+  it('only this row is missing: disabled, without the "every row" sentence', async () => {
+    const items = fixture().filter((i) => ['h1', 'p1', 'r1'].includes(i.id));
+    load(items);
+    useAppStore.setState({ activeItemId: 'r1' } as never);
+    await act(async () => root.render(<PropertiesPanel />));
+    const btn = button('Next row without a factor');
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-describedby')).toBeNull();
+    expect(norm(node.textContent)).not.toContain('Every row that needs a factor has one.');
+  });
+
+  it('rows left: enabled', async () => {
     useAppStore.setState({ activeItemId: 'r2' } as never);
     await act(async () => root.render(<PropertiesPanel />));
-    await act(async () => button('Next row without a factor').click());
-    expect(statuses()).toContain('Every row that needs a factor has one.');
+    expect(button('Next row without a factor').disabled).toBe(false);
   });
 });
 
@@ -994,4 +1021,31 @@ describe('wired strings', () => {
       expect(s().undoStack[s().undoStack.length - 1].description).toBe(lang === 'en' ? 'Change carbon data' : 'Ändra klimatdata');
     });
   }
+});
+
+
+// ── Design review ───────────────────────────────────────────────────────────
+
+describe('design review: classes the card relies on', () => {
+  it('field labels use the panel label style, never the uppercase mono label (M4)', async () => {
+    await renderCard('r5');
+    await act(async () => { node.querySelector<HTMLElement>('details.carbon-card-more summary')!.click(); });
+    const labels = [...node.querySelectorAll('.carbon-card label[for]')];
+    expect(labels.length).toBeGreaterThanOrEqual(10);
+    for (const l of labels) {
+      expect(l.classList.contains('oa-mono-label')).toBe(false);
+    }
+    expect(labels.filter((l) => l.classList.contains('prop-label')).map((l) => norm(l.textContent))).toEqual(expect.arrayContaining([
+      'CO₂e factor A1–A3', "Conversion from the row's unit", 'Data type', 'Source', 'Version', 'Date of the data', 'Indicator', 'ID in the source', 'Link', 'Note',
+    ]));
+    expect(node.querySelector('.carbon-card .oa-mono-label')).toBeNull();
+  });
+
+  it('single-line inputs and selects use the compact field; the note textarea does not (P3)', async () => {
+    await renderCard('r2');
+    const fields = [...node.querySelectorAll<HTMLElement>('.carbon-card input.oa-field, .carbon-card select.oa-field')];
+    expect(fields.length).toBeGreaterThan(5);
+    for (const f of fields) expect(f.classList.contains('oa-field--compact')).toBe(true);
+    expect(node.querySelector('textarea')!.classList.contains('oa-field--compact')).toBe(false);
+  });
 });

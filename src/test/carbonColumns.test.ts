@@ -47,7 +47,13 @@ describe('carbon columns', () => {
     }
     const [factor, total] = getCarbonColumns('st');
     expect(factor).toMatchObject({ key: CARBON_FACTOR_COLUMN, width: 90, minWidth: 60 });
-    expect(total).toMatchObject({ key: CARBON_TOTAL_COLUMN, width: 100, minWidth: 70 });
+    expect(total).toMatchObject({ key: CARBON_TOTAL_COLUMN, width: 130, minWidth: 76 });
+    for (const view of VIEWS) {
+      const t = getCarbonColumns(view).find((c) => c.key === CARBON_TOTAL_COLUMN)!;
+      expect([t.width, t.minWidth]).toEqual([130, 76]);
+      const f = getCarbonColumns(view).find((c) => c.key === CARBON_FACTOR_COLUMN);
+      if (f) expect([f.width, f.minWidth]).toEqual([90, 60]);
+    }
     expect(getCarbonColumns('inschrijfstaat').map((c) => c.key)).toEqual(['carbonTotal']);
   });
 

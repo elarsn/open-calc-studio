@@ -60,16 +60,22 @@ export interface CarbonSummaryText {
 
 /**
  * A summary figure (header block, mobile line, report summary): under
- * 10 000 kg whole kg (`9 870` kg CO₂e), from 10 000 kg tonnes with three
- * significant digits (`12,5` t CO₂e, `248` t CO₂e). The switch is made on the
- * rounded kg value, so 9 999,6 kg becomes `10` t, not `10 000` kg.
+ * 10 000 kg whole kg (`9 870` kg CO₂e), from 10 000 kg tonnes: three
+ * significant digits below 1 000 t (`12,5` t CO₂e, `248` t CO₂e), whole tonnes
+ * from 1 000 t, never rounding away integer digits (`1 128` t CO₂e). The kg/t
+ * switch is made on the rounded kg value, so 9 999,6 kg becomes `10` t, not
+ * `10 000` kg.
  * Values under 1 kg follow formatCarbonKg (never a false 0).
  * Join value and unit with a non-breaking space: `${value}\u00a0${t(unitKey)}`.
  */
 export function formatCarbonSummary(kg: number): CarbonSummaryText {
   if (!Number.isFinite(kg)) return { value: NOT_A_NUMBER, unitKey: 'unit.kg' };
   if (Math.abs(Math.round(kg)) >= CARBON_TONNE_THRESHOLD_KG) {
-    return { value: fmt({ maximumSignificantDigits: 3 }, kg / 1000), unitKey: 'unit.t' };
+    const tonnes = kg / 1000;
+    const value = Math.abs(tonnes) >= 1000
+      ? fmt({ maximumFractionDigits: 0 }, tonnes)
+      : fmt({ maximumSignificantDigits: 3 }, tonnes);
+    return { value, unitKey: 'unit.t' };
   }
   return { value: formatCarbonKg(kg), unitKey: 'unit.kg' };
 }

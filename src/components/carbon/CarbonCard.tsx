@@ -65,7 +65,7 @@ const CommitField: React.FC<CommitFieldProps> = ({ id, value, onCommit, onDraftC
   };
   const common = {
     id, disabled, placeholder,
-    className: `oa-field${className ? ` ${className}` : ''}`,
+    className: `oa-field${multiline ? '' : ' oa-field--compact'}${className ? ` ${className}` : ''}`,
     'aria-invalid': invalid || undefined,
     'aria-describedby': describedBy || undefined,
     'aria-label': ariaLabel,
@@ -107,6 +107,9 @@ function useCardFocus(itemId: string, target: () => HTMLElement | null | undefin
   }, [request?.seq]);
 }
 
+/** A button that can take focus, or null (a disabled one cannot; the card itself takes it then). */
+const enabledButton = (b: HTMLButtonElement | null | undefined): HTMLButtonElement | null => (b && !b.disabled ? b : null);
+
 const onCardKeyDown = (e: React.KeyboardEvent) => {
   if (e.key === 'Escape') { e.stopPropagation(); focusGrid(); }
 };
@@ -118,27 +121,40 @@ const onCardKeyDown = (e: React.KeyboardEvent) => {
  * so the chain never dead-ends.
  */
 function useNextMissing(itemId: string, result: CarbonResult) {
-  const [noneLeft, setNoneLeft] = useState(false);
+  const flagged = new Set([...result.missingIds, ...result.errorIds]);
+  const order = result.rows.map((row) => row.id).filter((id) => flagged.has(id) && id !== itemId);
   const go = () => {
-    const flagged = new Set([...result.missingIds, ...result.errorIds]);
-    const order = result.rows.map((row) => row.id).filter((id) => flagged.has(id) && id !== itemId);
-    if (order.length === 0) { setNoneLeft(true); return; }
-    setNoneLeft(false);
+    if (order.length === 0) return;
     const position = result.rows.findIndex((row) => row.id === itemId);
     const indexOf = new Map(result.rows.map((row, i) => [row.id, i]));
     requestCarbonCardFocus(order.find((id) => (indexOf.get(id) ?? -1) > position) ?? order[0]);
   };
-  return { go, noneLeft };
+  /** No other row to go to: the button is disabled. */
+  const disabled = order.length === 0;
+  /** Nothing is missing anywhere (this row included): the button says why it is disabled. */
+  const allDone = flagged.size === 0;
+  return { go, disabled, allDone };
 }
 
-const NextMissingButton: React.FC<{ onClick: () => void; buttonRef?: React.Ref<HTMLButtonElement> }> = ({ onClick, buttonRef }) => {
+/**
+ * The button, disabled when there is no other row to go to. When nothing is
+ * missing anywhere, the "every row has one" sentence stands next to it and is
+ * its description for assistive technology.
+ */
+const NextMissingButton: React.FC<{ next: ReturnType<typeof useNextMissing>; buttonRef?: React.Ref<HTMLButtonElement> }> = ({ next, buttonRef }) => {
   const { t } = useTranslation('carbon');
-  return <button type="button" ref={buttonRef} className="oa-button oa-button--compact" onClick={onClick}>{t('card.nextMissing')}</button>;
-};
-
-const NoneLeftNotice: React.FC<{ show: boolean }> = ({ show }) => {
-  const { t } = useTranslation('carbon');
-  return show ? <p role="status" className="carbon-card-notice">{t('card.noneMissing')}</p> : null;
+  const uid = useId();
+  return (
+    <>
+      <button
+        type="button" ref={buttonRef} className="oa-button oa-button--compact" onClick={next.go}
+        disabled={next.disabled} aria-describedby={next.allDone ? `${uid}-done` : undefined}
+      >
+        {t('card.nextMissing')}
+      </button>
+      {next.allDone && <span id={`${uid}-done`} className="oa-secondary carbon-card-done">{t('card.noneMissing')}</span>}
+    </>
+  );
 };
 
 // ── Card ────────────────────────────────────────────────────────────────────
@@ -187,7 +203,7 @@ const ContainerCard: React.FC<{ item: CostItem; r: CarbonContainerResult; result
   const ref = useRef<HTMLElement>(null);
   const nextRef = useRef<HTMLDivElement>(null);
   // Focus lands on "next row without a factor", so the chain over a bare post continues from the keyboard.
-  useCardFocus(item.id, () => nextRef.current?.querySelector('button'), ref);
+  useCardFocus(item.id, () => enabledButton(nextRef.current?.querySelector('button')), ref);
   const next = useNextMissing(item.id, result);
 
   const toFix = (() => {
@@ -207,7 +223,6 @@ const ContainerCard: React.FC<{ item: CostItem; r: CarbonContainerResult; result
       <div className="carbon-card-chips">
         <Chip>{t('columns.totalAbbr')}</Chip>
         {r.status === 'complete' && <Chip>{t('tag.complete')}</Chip>}
-        {r.status === 'partial' && <Chip tone="warning">{t('tag.partial')}</Chip>}
         {r.status === 'missing' && (allErrors && !r.barePost ? <Chip tone="error">{t('tag.error')}</Chip> : <Chip tone="warning">{t('tag.missing')}</Chip>)}
         {r.status === 'not-applicable' && <Chip>{t('tag.notApplicable')}</Chip>}
       </div>
@@ -233,8 +248,7 @@ const ContainerCard: React.FC<{ item: CostItem; r: CarbonContainerResult; result
           </ul>
         </details>
       )}
-      <div className="carbon-card-actions" ref={nextRef}><NextMissingButton onClick={next.go} /></div>
-      <NoneLeftNotice show={next.noneLeft} />
+      <div className="carbon-card-actions" ref={nextRef}><NextMissingButton next={next} /></div>
     </section>
   );
 };
@@ -287,7 +301,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
   const unitError = needsConversion && !currentConv;
 
   const nextButtonRef = useRef<HTMLButtonElement>(null);
-  useCardFocus(item.id, () => (unitError && rowUnit ? conversionRef.current : factorRef.current) ?? nextButtonRef.current, sectionRef);
+  useCardFocus(item.id, () => (unitError && rowUnit ? conversionRef.current : factorRef.current) ?? enabledButton(nextButtonRef.current), sectionRef);
 
   /** One undo step per real change: a commit that leaves the (normalised) assignment as it is writes nothing. */
   const write = (next: CarbonAssignment | undefined) => {
@@ -398,7 +412,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
         <p role="alert" className="carbon-card-error">{t('error.generic')}</p>
         <div className="carbon-card-actions">
           <button type="button" className="oa-button oa-button--compact" onClick={remove}>{t('card.remove')}</button>
-          <NextMissingButton onClick={next.go} buttonRef={nextButtonRef} />
+          <NextMissingButton next={next} buttonRef={nextButtonRef} />
         </div>
       </section>
     );
@@ -421,7 +435,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       {/* Factor and declared unit */}
       <div className="carbon-card-field">
-        <label className="oa-mono-label" htmlFor={fid('factor')}>{t('card.factor')}</label>
+        <label className="prop-label" htmlFor={fid('factor')}>{t('card.factor')}</label>
         <div className="carbon-card-factor-row">
           <CommitField
             id={fid('factor')} inputRef={factorRef} value={factorValue} onCommit={commitFactor} inputMode="decimal"
@@ -431,7 +445,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
           />
           <label htmlFor={fid('unit')} className="carbon-card-per">{t('card.factorPer')}</label>
           <select
-            id={fid('unit')} ref={unitRef} className="oa-field carbon-card-unit" value={declaredUnit}
+            id={fid('unit')} ref={unitRef} className="oa-field oa-field--compact carbon-card-unit" value={declaredUnit}
             aria-invalid={error === 'unit' || undefined} aria-describedby={error === 'unit' ? errId : undefined}
             onChange={(e) => changeDeclaredUnit(e.target.value)}
           >
@@ -453,7 +467,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
         <div className="carbon-card-field">
           {rowUnit ? (
             <>
-              <label className="oa-mono-label" htmlFor={fid('conv')}>{t('card.conversion')}</label>
+              <label className="prop-label" htmlFor={fid('conv')}>{t('card.conversion')}</label>
               <div className="carbon-card-factor-row">
                 <span>1&nbsp;{fu(item.unit)} =</span>
                 <CommitField
@@ -490,9 +504,9 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       {/* Data type */}
       <div className="carbon-card-field">
-        <label className="oa-mono-label" htmlFor={fid('dataType')}>{t('card.dataType')}</label>
+        <label className="prop-label" htmlFor={fid('dataType')}>{t('card.dataType')}</label>
         <select
-          id={fid('dataType')} className="oa-field" value={dataType} disabled={!carbon} aria-describedby={dataType ? fid('dataTypeHelp') : undefined}
+          id={fid('dataType')} className="oa-field oa-field--compact" value={dataType} disabled={!carbon} aria-describedby={dataType ? fid('dataTypeHelp') : undefined}
           onChange={(e) => { if (carbon && (CARBON_DATA_TYPES as readonly string[]).includes(e.target.value)) { setEditedToOwn(false); write(withField(carbon, 'dataType', e.target.value as CarbonDataType)); } }}
         >
           {dataType === '' && <option value="" disabled>—</option>}
@@ -503,16 +517,16 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       {/* Source, version, date */}
       <div className="carbon-card-field">
-        <label className="oa-mono-label" htmlFor={fid('source')}>{t('card.source')}</label>
+        <label className="prop-label" htmlFor={fid('source')}>{t('card.source')}</label>
         <CommitField id={fid('source')} value={typeof carbon?.source === 'string' ? carbon.source : ''} disabled={!carbon} onCommit={(text) => carbon && write(withField(carbon, 'source', text.trim()))} />
       </div>
       <div className="carbon-card-pair">
         <div className="carbon-card-field">
-          <label className="oa-mono-label" htmlFor={fid('version')}>{t('card.sourceVersion')}</label>
+          <label className="prop-label" htmlFor={fid('version')}>{t('card.sourceVersion')}</label>
           <CommitField id={fid('version')} value={typeof carbon?.sourceVersion === 'string' ? carbon.sourceVersion : ''} disabled={!carbon} onCommit={(text) => carbon && write(withField(carbon, 'sourceVersion', text.trim()))} />
         </div>
         <div className="carbon-card-field">
-          <label className="oa-mono-label" htmlFor={fid('date')}>{t('card.sourceDate')}</label>
+          <label className="prop-label" htmlFor={fid('date')}>{t('card.sourceDate')}</label>
           <CommitField id={fid('date')} type="date" value={typeof carbon?.sourceDate === 'string' ? carbon.sourceDate : ''} disabled={!carbon} invalid={error === 'date'} describedBy={error === 'date' ? fid('datemsg') : undefined} onCommit={commitDate} />
           {error === 'date' && <p role="alert" id={fid('datemsg')} className="carbon-card-error">{t('error.invalidDate')}</p>}
         </div>
@@ -520,9 +534,9 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       {/* Indicator */}
       <div className="carbon-card-field">
-        <label className="oa-mono-label" htmlFor={fid('indicator')}>{t('card.indicator')}</label>
+        <label className="prop-label" htmlFor={fid('indicator')}>{t('card.indicator')}</label>
         <select
-          id={fid('indicator')} className="oa-field" disabled={!carbon}
+          id={fid('indicator')} className="oa-field oa-field--compact" disabled={!carbon}
           value={carbon && (CARBON_INDICATORS as readonly unknown[]).includes(carbon.indicator) ? carbon.indicator : ''}
           onChange={(e) => {
             if (!carbon) return;
@@ -539,11 +553,11 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
       <details className="carbon-card-more">
         <summary>{t('card.more')}</summary>
         <div className="carbon-card-field">
-          <label className="oa-mono-label" htmlFor={fid('itemId')}>{t('card.sourceItemId')}</label>
+          <label className="prop-label" htmlFor={fid('itemId')}>{t('card.sourceItemId')}</label>
           <CommitField id={fid('itemId')} value={typeof carbon?.sourceItemId === 'string' ? carbon.sourceItemId : ''} disabled={!carbon} onCommit={(text) => carbon && write(withOptionalText(carbon, 'sourceItemId', text))} />
         </div>
         <div className="carbon-card-field">
-          <label className="oa-mono-label" htmlFor={fid('url')}>{t('card.sourceUrl')}</label>
+          <label className="prop-label" htmlFor={fid('url')}>{t('card.sourceUrl')}</label>
           <CommitField id={fid('url')} inputMode="url" value={typeof sourceUrl === 'string' ? sourceUrl : ''} disabled={!carbon} invalid={error === 'url'} describedBy={error === 'url' ? fid('urlmsg') : undefined} onCommit={commitUrl} />
           {error === 'url' && <p role="alert" id={fid('urlmsg')} className="carbon-card-error">{t('error.invalidLink')}</p>}
           {typeof sourceUrl === 'string' && sourceUrl !== '' && (isHttpUrl(sourceUrl)
@@ -554,7 +568,7 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       {/* Note */}
       <div className="carbon-card-field">
-        <label className="oa-mono-label" htmlFor={fid('note')}>{t('card.note')}</label>
+        <label className="prop-label" htmlFor={fid('note')}>{t('card.note')}</label>
         <CommitField id={fid('note')} multiline value={typeof carbon?.note === 'string' ? carbon.note : ''} disabled={!carbon} onCommit={(text) => carbon && write(withOptionalText(carbon, 'note', text))} />
       </div>
 
@@ -568,9 +582,8 @@ const ResourceCard: React.FC<{ item: CostItem; r: CarbonItemResult | undefined; 
 
       <div className="carbon-card-actions">
         {hasCarbon && <button type="button" className="oa-button oa-button--compact" onClick={remove}>{t('card.remove')}</button>}
-        <NextMissingButton onClick={next.go} buttonRef={nextButtonRef} />
+        <NextMissingButton next={next} buttonRef={nextButtonRef} />
       </div>
-      <NoneLeftNotice show={next.noneLeft} />
     </section>
   );
 };

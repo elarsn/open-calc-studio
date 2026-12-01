@@ -35,7 +35,8 @@ export function getCarbonColumns(view: GridView): GridColumn[] {
   };
   const total: GridColumn = {
     key: CARBON_TOTAL_COLUMN, label: tr('columns.total'), abbr: tr('columns.totalAbbr'), tooltip: tr('tooltips.total'),
-    width: 100, minWidth: 70, editable: false, type: 'computed', align,
+    // 130 px fits "PARTIAL 1,234,567" in bold (total row); min 76 px fits the Dutch tag "ONTBREEKT".
+    width: 130, minWidth: 76, editable: false, type: 'computed', align,
   };
   return view === 'inschrijfstaat' ? [total] : [factor, total];
 }
